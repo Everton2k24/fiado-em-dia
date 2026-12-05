@@ -1,23 +1,90 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowRight, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "LF — Controle de Fiado" },
+      { name: "description", content: "Controle interno de clientes, compras no fiado e pagamentos da LF Bebidas." },
+      { property: "og:title", content: "LF — Controle de Fiado" },
+      { property: "og:description", content: "Controle interno de clientes, compras no fiado e pagamentos da LF Bebidas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const navigate = useNavigate();
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        setSignedIn(true);
+        void navigate({ to: "/inicio", replace: true });
+      }
+    });
+  }, [navigate]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="flex min-h-screen flex-col justify-between bg-background px-5 py-8 text-foreground">
+      <header className="mx-auto flex w-full max-w-md items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+            LF
+          </span>
+          <div className="leading-tight">
+            <span className="block font-semibold">LF Bebidas</span>
+            <span className="block text-xs text-muted-foreground">Sistema interno</span>
+          </div>
+        </div>
+        <Button asChild size="sm" variant="outline">
+          <Link to={signedIn ? "/inicio" : "/auth"}>{signedIn ? "Abrir" : "Entrar"}</Link>
+        </Button>
+      </header>
+
+      <main className="mx-auto my-auto w-full max-w-md py-10">
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Controle de fiado</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          Clientes, compras e pagamentos em um só lugar.
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          Ferramenta interna da LF Bebidas para registrar vendas no fiado, acompanhar saldos automaticamente e manter o histórico organizado.
+        </p>
+
+        <div className="mt-6">
+          <Button asChild size="lg" className="w-full gap-2">
+            <Link to={signedIn ? "/inicio" : "/auth"}>
+              {signedIn ? "Acessar painel" : "Entrar na conta"}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
+
+        <ul className="mt-8 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
+          <li className="flex items-center gap-3">
+            <Wallet className="h-4 w-4 shrink-0 text-primary" />
+            <span>Saldo calculado automaticamente em centavos inteiros.</span>
+          </li>
+          <li className="flex items-center gap-3">
+            <Smartphone className="h-4 w-4 shrink-0 text-primary" />
+            <span>Feito para uso rápido no celular Android.</span>
+          </li>
+          <li className="flex items-center gap-3">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+            <span>Acesso restrito à equipe autorizada da loja.</span>
+          </li>
+        </ul>
+      </main>
+
+      <footer className="mx-auto w-full max-w-md text-center text-xs text-muted-foreground">
+        LF Bebidas • Uso interno
+      </footer>
     </div>
   );
 }
