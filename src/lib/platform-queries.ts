@@ -1,0 +1,385 @@
+import { queryOptions } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+export interface CompanyRow {
+  id: string;
+  name: string;
+  segment: string;
+  phone: string | null;
+  address: string | null;
+  status: string;
+  created_at: string;
+  owners: { id: string; user_id: string; display_name: string; email: string | null }[];
+}
+
+export interface ProductRow {
+  id: string;
+  company_id: string;
+  name: string;
+  barcode: string | null;
+  unit: string;
+  category: string;
+  sale_price_cents: number;
+  cost_price_cents: number | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface SalePaymentRow {
+  id: string;
+  sale_id: string;
+  method: "dinheiro" | "pix" | "cartao" | "fiado";
+  amount_cents: number;
+  received_cents: number | null;
+  change_cents: number | null;
+  customer_id: string | null;
+}
+
+export interface SaleItemRow {
+  id: string;
+  sale_id: string;
+  product_id: string | null;
+  product_name: string;
+  quantity: number;
+  unit_price_cents: number;
+  cost_price_cents: number;
+  subtotal_cents: number;
+}
+
+export interface SaleRow {
+  id: string;
+  company_id: string;
+  mode: "quick" | "detailed";
+  total_cents: number;
+  cost_total_cents: number;
+  notes: string | null;
+  status: "active" | "cancelled";
+  occurred_at: string;
+  created_at: string;
+  items: SaleItemRow[];
+  payments: SalePaymentRow[];
+}
+
+export interface FinancialEntryRow {
+  id: string;
+  company_id: string;
+  type: "income" | "expense";
+  category: string;
+  description: string;
+  amount_cents: number;
+  payment_method: string | null;
+  occurred_at: string;
+  created_at: string;
+}
+
+export const masterCompaniesQueryOptions = () =>
+  queryOptions({
+    queryKey: ["master-companies"],
+    queryFn: async (): Promise<CompanyRow[]> => {
+      const [compRes, memRes, profRes] = await Promise.all([
+        supabase.from("companies").select("*").order("created_at", { ascending: false }),
+        supabase.from("company_members").select("id, company_id, user_id, role"),
+        supabase.from("profiles").select("id, display_name, email"),
+      ]);
+      if (compRes.error) throw compRes.error;
+      if (memRes.error) throw memRes.error;
+
+      const profileMap = new Map<string, { display_name: string; email: string | null }>();
+      for (const p of profRes.data ?? []) {
+        profileMap.set(p.id, { display_name: p.display_name || "Sem nome", email: p.email });
+      }
+
+      return (compRes.data ?? []).map((c) => {
+        const owners = (memRes.data ?? [])
+          .filter((m) => m.company_id === c.id)
+          .map((m) => {
+            const p = profileMap.get(m.user_id);
+            return {
+              id: m.id,
+              user_id: m.user_id,
+              display_name: p?.display_name ?? "Proprietário",
+              email: p?.email ?? null,
+            };
+          });
+        return { ...c, owners };
+      });
+    },
+  });
+
+export async function createCompany(input: {
+  name: string;
+  segment: string;
+  phone?: string;
+  address?: string;
+}) {
+  const { data: auth } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("companies")
+    .insert({
+      name: input.name.trim(),
+      segment: input.segment.trim() || "Comércio",
+      phone: input.phone?.trim() || null,
+      address: input.address?.trim() || null,
+      created_by: auth.user?.id ?? null,
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function toggleCompanyStatus(id: string, currentStatus: string) {
+  const nextStatus = currentStatus === "active" ? "inactive" : "active";
+  const { error } = await supabase.from("companies").update({ status: nextStatus }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function assignCompanyOwnerByEmail(companyId: string, email: string) {
+  const cleanEmail = email.trim().toLowerCase();
+  const { data: profiles, error: pErr } = await supabase
+    .from("profiles")
+    .select("id, email")
+    .ilike("email", cleanEmail)
+    .limit(1);
+  if (pErr) throw pErr;
+  const target = profiles?.[0];
+  if (!target) {
+    throw new Error("Nenhuma conta encontrada com esse e-mail. Peça ao proprietário para criar a conta primeiro.");
+  }
+
+  const { error: mErr } = await supabase
+    .from("company_members")
+    .upsert({ company_id: companyId, user_id: target.id, role: "owner" }, { onConflict: "company_id,user_id" });
+  if (mErr) throw mErr;
+
+  await supabase.from("user_roles").upsert({ user_id: target.id, role: "owner" }, { onConflict: "user_id,role" });
+}
+
+export async function removeCompanyOwner(membershipId: string) {
+  const { error } = await supabase.from("company_members").delete().eq("id", membershipId);
+  if (error) throw error;
+}
+
+export const productsQueryOptions = (companyId: string | null) =>
+  queryOptions({
+    queryKey: ["products", companyId],
+    enabled: Boolean(companyId),
+    queryFn: async (): Promise<ProductRow[]> => {
+      if (!companyId) return [];
+      const { data, error } = await supabase
+        .from("products")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("name", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as ProductRow[];
+    },
+  });
+
+export async function upsertProduct(input: {
+  id?: string;
+  companyId: string;
+  name: string;
+  barcode?: string;
+  unit: string;
+  category: string;
+  salePriceCents: number;
+  costPriceCents: number | null;
+  active?: boolean;
+}) {
+  const payload = {
+    company_id: input.companyId,
+    name: input.name.trim(),
+    barcode: input.barcode?.trim() || null,
+    unit: input.unit.trim() || "un",
+    category: input.category.trim() || "Geral",
+    sale_price_cents: input.salePriceCents,
+    cost_price_cents: input.costPriceCents,
+    active: input.active ?? true,
+  };
+  if (input.id) {
+    const { error } = await supabase.from("products").update(payload).eq("id", input.id);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase.from("products").insert(payload);
+    if (error) throw error;
+  }
+}
+
+export const salesQueryOptions = (companyId: string | null) =>
+  queryOptions({
+    queryKey: ["sales", companyId],
+    enabled: Boolean(companyId),
+    queryFn: async (): Promise<SaleRow[]> => {
+      if (!companyId) return [];
+      const [salesRes, itemsRes, payRes] = await Promise.all([
+        supabase.from("sales").select("*").eq("company_id", companyId).order("occurred_at", { ascending: false }),
+        supabase.from("sale_items").select("*").eq("company_id", companyId),
+        supabase.from("sale_payments").select("*").eq("company_id", companyId),
+      ]);
+      if (salesRes.error) throw salesRes.error;
+      if (itemsRes.error) throw itemsRes.error;
+      if (payRes.error) throw payRes.error;
+
+      const itemsBySale = new Map<string, SaleItemRow[]>();
+      for (const it of itemsRes.data ?? []) {
+        const list = itemsBySale.get(it.sale_id) ?? [];
+        list.push({ ...it, quantity: Number(it.quantity) });
+        itemsBySale.set(it.sale_id, list);
+      }
+
+      const payBySale = new Map<string, SalePaymentRow[]>();
+      for (const p of payRes.data ?? []) {
+        const list = payBySale.get(p.sale_id) ?? [];
+        list.push(p as SalePaymentRow);
+        payBySale.set(p.sale_id, list);
+      }
+
+      return (salesRes.data ?? []).map((s) => ({
+        ...s,
+        mode: s.mode as "quick" | "detailed",
+        status: s.status as "active" | "cancelled",
+        items: itemsBySale.get(s.id) ?? [],
+        payments: payBySale.get(s.id) ?? [],
+      }));
+    },
+  });
+
+export async function createSale(input: {
+  companyId: string;
+  mode: "quick" | "detailed";
+  totalCents: number;
+  costTotalCents: number;
+  notes?: string;
+  items: {
+    productId: string | null;
+    productName: string;
+    quantity: number;
+    unitPriceCents: number;
+    costPriceCents: number;
+    subtotalCents: number;
+  }[];
+  payments: {
+    method: "dinheiro" | "pix" | "cartao" | "fiado";
+    amountCents: number;
+    receivedCents?: number | null;
+    changeCents?: number | null;
+    customerId?: string | null;
+  }[];
+}) {
+  const { data: auth } = await supabase.auth.getUser();
+  const { data: sale, error: sErr } = await supabase
+    .from("sales")
+    .insert({
+      company_id: input.companyId,
+      mode: input.mode,
+      total_cents: input.totalCents,
+      cost_total_cents: input.costTotalCents,
+      notes: input.notes?.trim() || null,
+      created_by: auth.user?.id ?? null,
+    })
+    .select()
+    .single();
+  if (sErr) throw sErr;
+
+  if (input.items.length > 0) {
+    const { error: iErr } = await supabase.from("sale_items").insert(
+      input.items.map((it) => ({
+        sale_id: sale.id,
+        company_id: input.companyId,
+        product_id: it.productId,
+        product_name: it.productName,
+        quantity: it.quantity,
+        unit_price_cents: it.unitPriceCents,
+        cost_price_cents: it.costPriceCents,
+        subtotal_cents: it.subtotalCents,
+      })),
+    );
+    if (iErr) throw iErr;
+  }
+
+  const { error: pErr } = await supabase.from("sale_payments").insert(
+    input.payments.map((p) => ({
+      sale_id: sale.id,
+      company_id: input.companyId,
+      method: p.method,
+      amount_cents: p.amountCents,
+      received_cents: p.receivedCents ?? null,
+      change_cents: p.changeCents ?? null,
+      customer_id: p.customerId ?? null,
+    })),
+  );
+  if (pErr) throw pErr;
+
+  // Automatically record fiado purchases in the customer's ledger
+  for (const p of input.payments) {
+    if (p.method === "fiado" && p.customerId) {
+      await supabase.from("transactions").insert({
+        company_id: input.companyId,
+        customer_id: p.customerId,
+        type: "purchase",
+        amount_cents: p.amountCents,
+        description: input.notes?.trim() ? `Venda no caixa: ${input.notes.trim()}` : "Venda no caixa (Fiado)",
+        client_request_id: `sale-${sale.id}-${p.customerId}`,
+      });
+    }
+  }
+
+  return sale;
+}
+
+export async function updateSale(input: {
+  id: string;
+  notes: string | null;
+  status: "active" | "cancelled";
+}) {
+  const { error } = await supabase
+    .from("sales")
+    .update({ notes: input.notes?.trim() || null, status: input.status })
+    .eq("id", input.id);
+  if (error) throw error;
+}
+
+export const financialEntriesQueryOptions = (companyId: string | null) =>
+  queryOptions({
+    queryKey: ["financial-entries", companyId],
+    enabled: Boolean(companyId),
+    queryFn: async (): Promise<FinancialEntryRow[]> => {
+      if (!companyId) return [];
+      const { data, error } = await supabase
+        .from("financial_entries")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("occurred_at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as FinancialEntryRow[];
+    },
+  });
+
+export async function createFinancialEntry(input: {
+  companyId: string;
+  type: "income" | "expense";
+  category: string;
+  description: string;
+  amountCents: number;
+  paymentMethod?: string;
+  occurredAt?: string;
+}) {
+  const { data: auth } = await supabase.auth.getUser();
+  const { error } = await supabase.from("financial_entries").insert({
+    company_id: input.companyId,
+    type: input.type,
+    category: input.category.trim() || "Geral",
+    description: input.description.trim(),
+    amount_cents: input.amountCents,
+    payment_method: input.paymentMethod || null,
+    occurred_at: input.occurredAt ?? new Date().toISOString(),
+    created_by: auth.user?.id ?? null,
+  });
+  if (error) throw error;
+}
+
+export async function deleteFinancialEntry(id: string) {
+  const { error } = await supabase.from("financial_entries").delete().eq("id", id);
+  if (error) throw error;
+}

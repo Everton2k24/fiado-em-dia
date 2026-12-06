@@ -8,6 +8,20 @@
       "when": 1796434792975,
       "tag": "0000_init_lf_fiado_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796583951990,
+      "tag": "0001_add_multitenant_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796584009194,
+      "tag": "0002_multitenant_platform_schema",
+      "breakpoints": true
     }
   ]
 }

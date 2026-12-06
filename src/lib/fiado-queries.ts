@@ -2,15 +2,39 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { computeCustomerTotals, type CustomerTotals, type PaymentMethod } from "@/lib/format";
 
-export type AppRole = "admin" | "operator";
+export type AppRole = "master" | "owner" | "admin" | "operator";
+
+export interface CompanySummary {
+  id: string;
+  name: string;
+  segment: string;
+  status: string;
+}
 
 export interface UserAccess {
   userId: string;
   email: string;
   displayName: string;
   roles: AppRole[];
+  isMaster: boolean;
+  isOwner: boolean;
   isAdmin: boolean;
   isMember: boolean;
+  companies: CompanySummary[];
+  activeCompanyId: string | null;
+  activeCompany: CompanySummary | null;
+}
+
+const ACTIVE_COMPANY_KEY = "comercio_pro_active_company_id";
+
+export function getStoredCompanyId(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(ACTIVE_COMPANY_KEY);
+}
+
+export function setStoredCompanyId(companyId: string) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(ACTIVE_COMPANY_KEY, companyId);
 }
 
 export interface CustomerRow {
@@ -63,37 +87,56 @@ export const userAccessQueryOptions = () =>
       } = await supabase.auth.getUser();
       if (error || !user) return null;
 
-      const [{ data: profile }, { data: rolesData }] = await Promise.all([
+      const [{ data: profile }, { data: rolesData }, { data: companiesData }] = await Promise.all([
         supabase.from("profiles").select("display_name, email").eq("id", user.id).maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", user.id),
+        supabase.from("companies").select("id, name, segment, status").order("name", { ascending: true }),
       ]);
 
       const roles = (rolesData ?? []).map((r) => r.role as AppRole);
-      const isAdmin = roles.includes("admin");
-      const isMember = isAdmin || roles.includes("operator");
+      const isMaster = roles.includes("master");
+      const companies = (companiesData ?? []) as CompanySummary[];
+      const isOwner = roles.includes("owner") || companies.length > 0;
+      const isAdmin = isMaster || roles.includes("admin");
+      const isMember = isMaster || isOwner || isAdmin || roles.includes("operator");
+
+      const storedId = getStoredCompanyId();
+      const activeCompany =
+        companies.find((c) => c.id === storedId) ?? companies[0] ?? null;
 
       return {
         userId: user.id,
         email: profile?.email ?? user.email ?? "",
         displayName: profile?.display_name || user.email?.split("@")[0] || "Usuário",
         roles,
+        isMaster,
+        isOwner,
         isAdmin,
         isMember,
+        companies,
+        activeCompanyId: activeCompany?.id ?? null,
+        activeCompany,
       };
     },
     staleTime: 30_000,
   });
 
-export const fiadoDataQueryOptions = () =>
+export const fiadoDataQueryOptions = (companyId?: string | null) =>
   queryOptions({
-    queryKey: ["fiado-data"],
+    queryKey: ["fiado-data", companyId ?? "all"],
     queryFn: async (): Promise<{
       customers: CustomerWithTotals[];
       transactions: TransactionRow[];
     }> => {
+      let custQuery = supabase.from("customers").select("*").order("name", { ascending: true });
+      let txQuery = supabase.from("transactions").select("*").order("occurred_at", { ascending: false });
+      if (companyId) {
+        custQuery = custQuery.eq("company_id", companyId);
+        txQuery = txQuery.eq("company_id", companyId);
+      }
       const [customersRes, txRes, profilesRes] = await Promise.all([
-        supabase.from("customers").select("*").order("name", { ascending: true }),
-        supabase.from("transactions").select("*").order("occurred_at", { ascending: false }),
+        custQuery,
+        txQuery,
         supabase.from("profiles").select("id, display_name"),
       ]);
 
@@ -175,15 +218,18 @@ export const teamMembersQueryOptions = () =>
   });
 
 export async function createCustomer(input: {
+  companyId?: string | null;
   name: string;
   phone?: string;
   identifier?: string;
   notes?: string;
 }) {
   const { data: auth } = await supabase.auth.getUser();
+  const companyId = input.companyId ?? getStoredCompanyId();
   const { data, error } = await supabase
     .from("customers")
     .insert({
+      company_id: companyId,
       name: input.name.trim(),
       phone: input.phone?.trim() || null,
       identifier: input.identifier?.trim() || null,
@@ -220,13 +266,16 @@ export async function updateCustomer(
 }
 
 export async function createPurchase(input: {
+  companyId?: string | null;
   customerId: string;
   amountCents: number;
   description?: string;
   occurredAt?: string;
   clientRequestId: string;
 }) {
+  const companyId = input.companyId ?? getStoredCompanyId();
   const { error } = await supabase.from("transactions").insert({
+    company_id: companyId,
     customer_id: input.customerId,
     type: "purchase",
     amount_cents: input.amountCents,
@@ -238,6 +287,7 @@ export async function createPurchase(input: {
 }
 
 export async function createPayment(input: {
+  companyId?: string | null;
   customerId: string;
   amountCents: number;
   paymentMethod: PaymentMethod;
@@ -245,7 +295,9 @@ export async function createPayment(input: {
   occurredAt?: string;
   clientRequestId: string;
 }) {
+  const companyId = input.companyId ?? getStoredCompanyId();
   const { error } = await supabase.from("transactions").insert({
+    company_id: companyId,
     customer_id: input.customerId,
     type: "payment",
     amount_cents: input.amountCents,
@@ -258,13 +310,16 @@ export async function createPayment(input: {
 }
 
 export async function createReversal(input: {
+  companyId?: string | null;
   originalTransactionId: string;
   customerId: string;
   amountCents: number;
   reason: string;
   clientRequestId: string;
 }) {
+  const companyId = input.companyId ?? getStoredCompanyId();
   const { error } = await supabase.from("transactions").insert({
+    company_id: companyId,
     customer_id: input.customerId,
     type: "reversal",
     amount_cents: input.amountCents,
