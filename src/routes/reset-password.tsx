@@ -9,10 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Redefinir senha — LF Controle de Fiado" },
-      { name: "description", content: "Defina uma nova senha para acessar o LF Controle de Fiado." },
-      { property: "og:title", content: "Redefinir senha — LF Controle de Fiado" },
-      { property: "og:description", content: "Defina uma nova senha para acessar o LF Controle de Fiado." },
+      { title: "Redefinir senha — Gestão Comércio" },
+      { name: "description", content: "Defina uma nova senha para acessar o Gestão Comércio." },
+      { property: "og:title", content: "Redefinir senha — Gestão Comércio" },
+      { property: "og:description", content: "Defina uma nova senha para acessar o Gestão Comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

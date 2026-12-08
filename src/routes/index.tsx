@@ -7,10 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LF — Controle de Fiado" },
-      { name: "description", content: "Controle interno de clientes, compras no fiado e pagamentos da LF Bebidas." },
-      { property: "og:title", content: "LF — Controle de Fiado" },
-      { property: "og:description", content: "Controle interno de clientes, compras no fiado e pagamentos da LF Bebidas." },
+      { title: "Gestão Comércio" },
+      { name: "description", content: "Controle interno de clientes, compras no fiado e pagamentos do seu comércio." },
+      { property: "og:title", content: "Gestão Comércio" },
+      { property: "og:description", content: "Controle interno de clientes, compras no fiado e pagamentos do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -36,10 +36,10 @@ function Index() {
       <header className="mx-auto flex w-full max-w-md items-center justify-between">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            LF
+            G
           </span>
           <div className="leading-tight">
-            <span className="block font-semibold">LF Bebidas</span>
+            <span className="block font-semibold">Gestão Comércio</span>
             <span className="block text-xs text-muted-foreground">Sistema interno</span>
           </div>
         </div>
@@ -54,7 +54,7 @@ function Index() {
           Clientes, compras e pagamentos em um só lugar.
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Ferramenta interna da LF Bebidas para registrar vendas no fiado, acompanhar saldos automaticamente e manter o histórico organizado.
+          Caixa, produtos, vendas, fiado e financeiro, acompanhar saldos automaticamente e manter o histórico organizado.
         </p>
 
         <div className="mt-6">
@@ -83,7 +83,7 @@ function Index() {
       </main>
 
       <footer className="mx-auto w-full max-w-md text-center text-xs text-muted-foreground">
-        LF Bebidas • Uso interno
+        Gestão Comércio • Plataforma para pequenos comércios
       </footer>
     </div>
   );

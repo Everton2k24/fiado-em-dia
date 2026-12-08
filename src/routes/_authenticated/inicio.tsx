@@ -11,10 +11,10 @@ import { PaymentDialog, PurchaseDialog } from "@/components/TransactionDialogs";
 export const Route = createFileRoute("/_authenticated/inicio")({
   head: () => ({
     meta: [
-      { title: "Início — LF Controle de Fiado" },
-      { name: "description", content: "Resumo geral do fiado da LF Bebidas." },
-      { property: "og:title", content: "Início — LF Controle de Fiado" },
-      { property: "og:description", content: "Resumo geral do fiado da LF Bebidas." },
+      { title: "Início — Gestão Comércio" },
+      { name: "description", content: "Resumo geral do fiado do seu comércio." },
+      { property: "og:title", content: "Início — Gestão Comércio" },
+      { property: "og:description", content: "Resumo geral do fiado do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

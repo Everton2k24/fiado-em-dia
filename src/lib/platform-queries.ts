@@ -311,20 +311,7 @@ export async function createSale(input: {
   );
   if (pErr) throw pErr;
 
-  // Automatically record fiado purchases in the customer's ledger
-  for (const p of input.payments) {
-    if (p.method === "fiado" && p.customerId) {
-      await supabase.from("transactions").insert({
-        company_id: input.companyId,
-        customer_id: p.customerId,
-        type: "purchase",
-        amount_cents: p.amountCents,
-        description: input.notes?.trim() ? `Venda no caixa: ${input.notes.trim()}` : "Venda no caixa (Fiado)",
-        client_request_id: `sale-${sale.id}-${p.customerId}`,
-      });
-    }
-  }
-
+  // Fiado no caixa é apenas forma de pagamento: não cria dívida no módulo de fiado (regra do proprietário).
   return sale;
 }
 

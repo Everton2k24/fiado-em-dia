@@ -12,9 +12,9 @@ import { teamMembersQueryOptions, userAccessQueryOptions, type AppRole } from "@
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
-      { title: "Configurações — LF Controle de Fiado" },
+      { title: "Configurações — Gestão Comércio" },
       { name: "description", content: "Perfil, equipe autorizada e instalação do aplicativo." },
-      { property: "og:title", content: "Configurações — LF Controle de Fiado" },
+      { property: "og:title", content: "Configurações — Gestão Comércio" },
       { property: "og:description", content: "Perfil, equipe autorizada e instalação do aplicativo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

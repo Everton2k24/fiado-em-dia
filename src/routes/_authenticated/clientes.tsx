@@ -11,10 +11,10 @@ import { CustomerFormDialog } from "@/components/CustomerFormDialog";
 export const Route = createFileRoute("/_authenticated/clientes")({
   head: () => ({
     meta: [
-      { title: "Clientes — LF Controle de Fiado" },
-      { name: "description", content: "Cadastro e pesquisa de clientes da LF Bebidas." },
-      { property: "og:title", content: "Clientes — LF Controle de Fiado" },
-      { property: "og:description", content: "Cadastro e pesquisa de clientes da LF Bebidas." },
+      { title: "Clientes — Gestão Comércio" },
+      { name: "description", content: "Cadastro e pesquisa de clientes do seu comércio." },
+      { property: "og:title", content: "Clientes — Gestão Comércio" },
+      { property: "og:description", content: "Cadastro e pesquisa de clientes do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

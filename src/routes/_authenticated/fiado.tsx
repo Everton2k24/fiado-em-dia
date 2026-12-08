@@ -11,10 +11,10 @@ import { PaymentDialog } from "@/components/TransactionDialogs";
 export const Route = createFileRoute("/_authenticated/fiado")({
   head: () => ({
     meta: [
-      { title: "Fiado — LF Controle de Fiado" },
-      { name: "description", content: "Consulta geral de clientes com saldo pendente na LF Bebidas." },
-      { property: "og:title", content: "Fiado — LF Controle de Fiado" },
-      { property: "og:description", content: "Consulta geral de clientes com saldo pendente na LF Bebidas." },
+      { title: "Fiado — Gestão Comércio" },
+      { name: "description", content: "Consulta geral de clientes com saldo pendente no seu comércio." },
+      { property: "og:title", content: "Fiado — Gestão Comércio" },
+      { property: "og:description", content: "Consulta geral de clientes com saldo pendente no seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

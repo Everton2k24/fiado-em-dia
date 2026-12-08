@@ -11,10 +11,10 @@ import { lovable } from "@/integrations/lovable/index";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — LF Controle de Fiado" },
-      { name: "description", content: "Acesse o sistema interno de controle de fiado da LF Bebidas." },
-      { property: "og:title", content: "Entrar — LF Controle de Fiado" },
-      { property: "og:description", content: "Acesse o sistema interno de controle de fiado da LF Bebidas." },
+      { title: "Entrar — Gestão Comércio" },
+      { name: "description", content: "Acesse o sistema interno de controle de fiado do seu comércio." },
+      { property: "og:title", content: "Entrar — Gestão Comércio" },
+      { property: "og:description", content: "Acesse o sistema interno de controle de fiado do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -111,10 +111,10 @@ function AuthPage() {
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            LF
+            G
           </span>
           <div>
-            <h1 className="text-lg font-bold leading-tight">LF — Controle de Fiado</h1>
+            <h1 className="text-lg font-bold leading-tight">Gestão Comércio</h1>
             <p className="text-xs text-muted-foreground">Acesso restrito à equipe</p>
           </div>
         </div>

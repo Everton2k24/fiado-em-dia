@@ -49,7 +49,7 @@ function AuthenticatedLayout() {
           </div>
           <h1 className="mt-4 text-lg font-bold">Acesso pendente de liberação</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Sua conta ({access?.email}) ainda não foi autorizada para acessar os dados da LF Bebidas.
+            Sua conta ({access?.email}) ainda não foi autorizada para acessar os dados do seu comércio.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             Peça ao administrador da loja para liberar seu perfil em Configurações → Equipe.

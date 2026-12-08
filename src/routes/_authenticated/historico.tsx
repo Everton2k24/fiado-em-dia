@@ -11,9 +11,9 @@ import { ReversalDialog } from "@/components/TransactionDialogs";
 export const Route = createFileRoute("/_authenticated/historico")({
   head: () => ({
     meta: [
-      { title: "Histórico — LF Controle de Fiado" },
+      { title: "Histórico — Gestão Comércio" },
       { name: "description", content: "Histórico completo de compras, pagamentos e estornos." },
-      { property: "og:title", content: "Histórico — LF Controle de Fiado" },
+      { property: "og:title", content: "Histórico — Gestão Comércio" },
       { property: "og:description", content: "Histórico completo de compras, pagamentos e estornos." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
