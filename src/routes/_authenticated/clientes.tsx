@@ -11,9 +11,9 @@ import { CustomerFormDialog } from "@/components/CustomerFormDialog";
 export const Route = createFileRoute("/_authenticated/clientes")({
   head: () => ({
     meta: [
-      { title: "Clientes — Gestão Comércio" },
+      { title: "Clientes — MeuCaixa" },
       { name: "description", content: "Cadastro e pesquisa de clientes do seu comércio." },
-      { property: "og:title", content: "Clientes — Gestão Comércio" },
+      { property: "og:title", content: "Clientes — MeuCaixa" },
       { property: "og:description", content: "Cadastro e pesquisa de clientes do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

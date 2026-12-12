@@ -11,9 +11,9 @@ import { PaymentDialog, PurchaseDialog } from "@/components/TransactionDialogs";
 export const Route = createFileRoute("/_authenticated/inicio")({
   head: () => ({
     meta: [
-      { title: "Início — Gestão Comércio" },
+      { title: "Início — MeuCaixa" },
       { name: "description", content: "Resumo geral do fiado do seu comércio." },
-      { property: "og:title", content: "Início — Gestão Comércio" },
+      { property: "og:title", content: "Início — MeuCaixa" },
       { property: "og:description", content: "Resumo geral do fiado do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

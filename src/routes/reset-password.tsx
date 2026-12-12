@@ -9,10 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Redefinir senha — Gestão Comércio" },
-      { name: "description", content: "Defina uma nova senha para acessar o Gestão Comércio." },
-      { property: "og:title", content: "Redefinir senha — Gestão Comércio" },
-      { property: "og:description", content: "Defina uma nova senha para acessar o Gestão Comércio." },
+      { title: "Redefinir senha — MeuCaixa" },
+      { name: "description", content: "Defina uma nova senha para acessar o MeuCaixa." },
+      { property: "og:title", content: "Redefinir senha — MeuCaixa" },
+      { property: "og:description", content: "Defina uma nova senha para acessar o MeuCaixa." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

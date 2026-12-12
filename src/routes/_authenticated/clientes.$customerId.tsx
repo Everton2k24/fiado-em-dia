@@ -12,9 +12,9 @@ import { PaymentDialog, PurchaseDialog, ReversalDialog } from "@/components/Tran
 export const Route = createFileRoute("/_authenticated/clientes/$customerId")({
   head: () => ({
     meta: [
-      { title: "Ficha do Cliente — Gestão Comércio" },
+      { title: "Ficha do Cliente — MeuCaixa" },
       { name: "description", content: "Saldo e histórico individual do cliente." },
-      { property: "og:title", content: "Ficha do Cliente — Gestão Comércio" },
+      { property: "og:title", content: "Ficha do Cliente — MeuCaixa" },
       { property: "og:description", content: "Saldo e histórico individual do cliente." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

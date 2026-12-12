@@ -32,11 +32,9 @@ export function AppShell({ access, children }: AppShellProps) {
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 justify-between px-4">
           <Link to="/inicio" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-              G
-            </span>
+            <img src="/logo-meucaixa.webp" alt="MeuCaixa" className="h-8 w-8 rounded-lg" />
             <div className="min-w-0 leading-tight">
-              <span className="block font-semibold tracking-tight text-foreground">Gestão Comércio</span>
+              <span className="block font-semibold tracking-tight text-foreground">MeuCaixa</span>
               <span className="block max-w-[140px] truncate text-[11px] text-muted-foreground">{access.activeCompany?.name ?? "Nenhuma empresa"}</span>
             </div>
           </Link>

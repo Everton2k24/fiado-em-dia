@@ -11,9 +11,9 @@ import { lovable } from "@/integrations/lovable/index";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Entrar — Gestão Comércio" },
+      { title: "Entrar — MeuCaixa" },
       { name: "description", content: "Acesse o sistema interno de controle de fiado do seu comércio." },
-      { property: "og:title", content: "Entrar — Gestão Comércio" },
+      { property: "og:title", content: "Entrar — MeuCaixa" },
       { property: "og:description", content: "Acesse o sistema interno de controle de fiado do seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -110,11 +110,9 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-xs">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            G
-          </span>
+          <img src="/logo-meucaixa.webp" alt="MeuCaixa" className="h-9 w-9 rounded-xl" />
           <div>
-            <h1 className="text-lg font-bold leading-tight">Gestão Comércio</h1>
+            <h1 className="text-lg font-bold leading-tight">MeuCaixa</h1>
             <p className="text-xs text-muted-foreground">Acesso restrito à equipe</p>
           </div>
         </div>

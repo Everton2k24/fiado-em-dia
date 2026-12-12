@@ -7,10 +7,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Gestão Comércio" },
-      { name: "description", content: "Controle interno de clientes, compras no fiado e pagamentos do seu comércio." },
-      { property: "og:title", content: "Gestão Comércio" },
-      { property: "og:description", content: "Controle interno de clientes, compras no fiado e pagamentos do seu comércio." },
+      { title: "MeuCaixa — Administre seu comércio" },
+      { name: "description", content: "Administre seu comércio de um só lugar: caixa, produtos, vendas, fiado e financeiro." },
+      { property: "og:title", content: "MeuCaixa — Administre seu comércio" },
+      { property: "og:description", content: "Administre seu comércio de um só lugar: caixa, produtos, vendas, fiado e financeiro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -35,12 +35,10 @@ function Index() {
     <div className="flex min-h-screen flex-col justify-between bg-background px-5 py-8 text-foreground">
       <header className="mx-auto flex w-full max-w-md items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-            G
-          </span>
+          <img src="/logo-meucaixa.webp" alt="MeuCaixa" className="h-9 w-9 rounded-xl" />
           <div className="leading-tight">
-            <span className="block font-semibold">Gestão Comércio</span>
-            <span className="block text-xs text-muted-foreground">Sistema interno</span>
+            <span className="block font-semibold">MeuCaixa</span>
+            <span className="block text-xs text-muted-foreground">Administre seu comércio</span>
           </div>
         </div>
         <Button asChild size="sm" variant="outline">
@@ -49,12 +47,17 @@ function Index() {
       </header>
 
       <main className="mx-auto my-auto w-full max-w-md py-10">
-        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Controle de fiado</p>
+        <img
+          src="/hero-meucaixa.webp"
+          alt="Dono de mercadinho atendendo uma cliente no balcão com o celular"
+          className="mb-6 w-full rounded-2xl border border-border object-cover"
+        />
+        <p className="text-xs font-semibold uppercase tracking-wider text-primary">Administre seu comércio</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Clientes, compras e pagamentos em um só lugar.
+          Seu comércio inteiro em um só lugar.
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          Caixa, produtos, vendas, fiado e financeiro, acompanhar saldos automaticamente e manter o histórico organizado.
+          Caixa rápido, fiado organizado, vendas e lucro sempre na sua mão, sem calculadora e sem caderno.
         </p>
 
         <div className="mt-6">
@@ -69,21 +72,21 @@ function Index() {
         <ul className="mt-8 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
           <li className="flex items-center gap-3">
             <Wallet className="h-4 w-4 shrink-0 text-primary" />
-            <span>Saldo calculado automaticamente em centavos inteiros.</span>
+            <span>Caixa rápido, com troco, Pix e cartão na hora.</span>
           </li>
           <li className="flex items-center gap-3">
             <Smartphone className="h-4 w-4 shrink-0 text-primary" />
-            <span>Feito para uso rápido no celular Android.</span>
+            <span>Feito para o celular, direto no balcão.</span>
           </li>
           <li className="flex items-center gap-3">
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
-            <span>Acesso restrito à equipe autorizada da loja.</span>
+            <span>Fiado organizado e lucro sempre na sua mão.</span>
           </li>
         </ul>
       </main>
 
       <footer className="mx-auto w-full max-w-md text-center text-xs text-muted-foreground">
-        Gestão Comércio • Plataforma para pequenos comércios
+        MeuCaixa • Para pequenos comércios
       </footer>
     </div>
   );

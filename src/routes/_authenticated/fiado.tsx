@@ -11,9 +11,9 @@ import { PaymentDialog } from "@/components/TransactionDialogs";
 export const Route = createFileRoute("/_authenticated/fiado")({
   head: () => ({
     meta: [
-      { title: "Fiado — Gestão Comércio" },
+      { title: "Fiado — MeuCaixa" },
       { name: "description", content: "Consulta geral de clientes com saldo pendente no seu comércio." },
-      { property: "og:title", content: "Fiado — Gestão Comércio" },
+      { property: "og:title", content: "Fiado — MeuCaixa" },
       { property: "og:description", content: "Consulta geral de clientes com saldo pendente no seu comércio." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
