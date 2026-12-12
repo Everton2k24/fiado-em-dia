@@ -102,7 +102,9 @@ export const userAccessQueryOptions = () =>
 
       const storedId = getStoredCompanyId();
       const activeCompany =
-        companies.find((c) => c.id === storedId) ?? companies[0] ?? null;
+        companies.find((c) => c.id === storedId && c.status === "active") ??
+        companies.find((c) => c.status === "active") ??
+        null;
 
       return {
         userId: user.id,
@@ -123,11 +125,14 @@ export const userAccessQueryOptions = () =>
 
 export const fiadoDataQueryOptions = (companyId?: string | null) =>
   queryOptions({
-    queryKey: ["fiado-data", companyId ?? "all"],
+    queryKey: ["fiado-data", companyId === null ? "none" : (companyId ?? "all")],
     queryFn: async (): Promise<{
       customers: CustomerWithTotals[];
       transactions: TransactionRow[];
     }> => {
+      // Sem empresa ativa não há o que mostrar — e sem filtrar, os dados de
+      // uma empresa desativada continuariam aparecendo.
+      if (companyId === null) return { customers: [], transactions: [] };
       let custQuery = supabase.from("customers").select("*").order("name", { ascending: true });
       let txQuery = supabase.from("transactions").select("*").order("occurred_at", { ascending: false });
       if (companyId) {

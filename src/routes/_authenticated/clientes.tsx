@@ -4,7 +4,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, normalizePhoneDigits, normalizeText } from "@/lib/format";
 import { CustomerFormDialog } from "@/components/CustomerFormDialog";
 
@@ -19,7 +20,10 @@ export const Route = createFileRoute("/_authenticated/clientes")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(fiadoDataQueryOptions()),
+  loader: async ({ context }) => {
+    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+    await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
+  },
   component: ClientesPage,
 });
 
@@ -27,7 +31,8 @@ type FilterMode = "all" | "pending" | "active" | "inactive";
 
 function ClientesPage() {
   const navigate = useNavigate();
-  const { data } = useSuspenseQuery(fiadoDataQueryOptions());
+  const { companyId } = useActiveCompany();
+  const { data } = useSuspenseQuery(fiadoDataQueryOptions(companyId));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [formOpen, setFormOpen] = useState(false);

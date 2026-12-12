@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { LogOut, Shield, Smartphone } from "lucide-react";
+import { LogOut, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -151,18 +151,6 @@ function ConfiguracoesPage() {
           <CompanyAdmin />
         </section>
       )}
-
-      <section className="rounded-xl border border-border bg-card p-4">
-        <div className="flex items-center gap-2">
-          <Smartphone className="h-4 w-4 text-primary" />
-          <h2 className="text-sm font-bold">Instalar no celular Android</h2>
-        </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-          No Chrome do Android, toque no menu (três pontos no canto superior direito) e escolha{" "}
-          <strong className="text-foreground">Adicionar à tela inicial</strong> ou{" "}
-          <strong className="text-foreground">Instalar aplicativo</strong>. A primeira versão funciona conectada à internet.
-        </p>
-      </section>
 
       <Button type="button" variant="outline" className="h-11 w-full gap-2 text-destructive" onClick={handleSignOut}>
         <LogOut className="h-4 w-4" />

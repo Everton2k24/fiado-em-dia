@@ -138,8 +138,16 @@ export async function deleteCompany(id: string) {
   // customers e transactions têm FK RESTRICT para companies: apagam-se primeiro.
   // O resto (produtos, vendas, itens, pagamentos, financeiro, membros) tem CASCADE,
   // mas apaga-se explicitamente para não depender disso.
+  // ATENÇÃO: a tabela transactions não tem política de DELETE no banco (nem o
+  // master consegue apagar movimentações pelo app). Sem essa permissão a
+  // exclusão falha aqui e nada é apagado.
+  const { error: txError } = await supabase.from("transactions").delete().eq("company_id", id);
+  if (txError) {
+    throw new Error(
+      "Não foi possível apagar as movimentações antigas: falta a permissão de exclusão no banco de dados (tabela transactions). Desative a empresa por enquanto que ela some da tela, e peça para a Lovable criar essa permissão.",
+    );
+  }
   const steps: [string, string][] = [
-    ["transactions", "company_id"],
     ["customers", "company_id"],
     ["financial_entries", "company_id"],
     ["sale_payments", "company_id"],

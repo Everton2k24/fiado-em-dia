@@ -4,7 +4,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fiadoDataQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, parseCurrencyInput, paymentMethodLabel } from "@/lib/format";
 import { ReversalDialog } from "@/components/TransactionDialogs";
 
@@ -19,12 +20,16 @@ export const Route = createFileRoute("/_authenticated/historico")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(fiadoDataQueryOptions()),
+  loader: async ({ context }) => {
+    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+    await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
+  },
   component: HistoricoPage,
 });
 
 function HistoricoPage() {
-  const { data } = useSuspenseQuery(fiadoDataQueryOptions());
+  const { companyId } = useActiveCompany();
+  const { data } = useSuspenseQuery(fiadoDataQueryOptions(companyId));
   const [customerId, setCustomerId] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "purchase" | "payment" | "reversal">("all");
   const [dateFrom, setDateFrom] = useState("");

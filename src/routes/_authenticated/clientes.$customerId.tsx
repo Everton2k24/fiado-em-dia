@@ -4,7 +4,8 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, Edit2, Phone, RotateCcw, ShoppingBag, UserCheck, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { fiadoDataQueryOptions, updateCustomer, type TransactionRow } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, updateCustomer, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, paymentMethodLabel } from "@/lib/format";
 import { CustomerFormDialog } from "@/components/CustomerFormDialog";
 import { PaymentDialog, PurchaseDialog, ReversalDialog } from "@/components/TransactionDialogs";
@@ -20,14 +21,18 @@ export const Route = createFileRoute("/_authenticated/clientes/$customerId")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(fiadoDataQueryOptions()),
+  loader: async ({ context }) => {
+    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+    await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
+  },
   component: CustomerDetailPage,
 });
 
 function CustomerDetailPage() {
   const { customerId } = Route.useParams();
   const queryClient = useQueryClient();
-  const { data } = useSuspenseQuery(fiadoDataQueryOptions());
+  const { companyId } = useActiveCompany();
+  const { data } = useSuspenseQuery(fiadoDataQueryOptions(companyId));
   const [editOpen, setEditOpen] = useState(false);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);

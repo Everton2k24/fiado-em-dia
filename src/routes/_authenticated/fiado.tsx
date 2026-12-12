@@ -4,7 +4,8 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateBR, normalizePhoneDigits, normalizeText } from "@/lib/format";
 import { PaymentDialog } from "@/components/TransactionDialogs";
 
@@ -19,14 +20,18 @@ export const Route = createFileRoute("/_authenticated/fiado")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(fiadoDataQueryOptions()),
+  loader: async ({ context }) => {
+    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+    await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
+  },
   component: FiadoPage,
 });
 
 type SortMode = "balance" | "recent" | "name";
 
 function FiadoPage() {
-  const { data } = useSuspenseQuery(fiadoDataQueryOptions());
+  const { companyId } = useActiveCompany();
+  const { data } = useSuspenseQuery(fiadoDataQueryOptions(companyId));
   const [search, setSearch] = useState("");
   const [onlyPending, setOnlyPending] = useState(true);
   const [sortBy, setSortBy] = useState<SortMode>("balance");

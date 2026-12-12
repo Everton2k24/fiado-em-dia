@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, paymentMethodLabel } from "@/lib/format";
 import { PaymentDialog, PurchaseDialog } from "@/components/TransactionDialogs";
 
@@ -18,7 +19,10 @@ export const Route = createFileRoute("/_authenticated/inicio")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(fiadoDataQueryOptions()),
+  loader: async ({ context }) => {
+    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+    await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
+  },
   component: InicioPage,
 });
 
@@ -41,7 +45,8 @@ function getPeriodStart(key: PeriodKey): Date {
 
 function InicioPage() {
   const navigate = useNavigate();
-  const { data } = useSuspenseQuery(fiadoDataQueryOptions());
+  const { companyId } = useActiveCompany();
+  const { data } = useSuspenseQuery(fiadoDataQueryOptions(companyId));
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
