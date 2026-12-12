@@ -139,24 +139,44 @@ export async function deleteCompany(id: string) {
   // O resto (produtos, vendas, itens, pagamentos, financeiro, membros) tem CASCADE,
   // mas apaga-se explicitamente para não depender disso.
   // Membros podem apagar movimentações das próprias empresas; masters, de qualquer empresa.
+  // Primeiro busca os clientes da empresa: movimentações antigas (como os
+  // testes da LF Bebidas) podem ter company_id nulo e não seriam apagadas
+  // pelo filtro de empresa — mas o banco bloqueia apagar um cliente que
+  // ainda tenha movimentações.
+  const { data: companyCustomers, error: custListError } = await supabase
+    .from("customers")
+    .select("id")
+    .eq("company_id", id);
+  if (custListError) throw custListError;
+  const customerIds = (companyCustomers ?? []).map((c) => c.id);
+
   const { error: txError } = await supabase.from("transactions").delete().eq("company_id", id);
   if (txError) {
     throw new Error(
       "Não foi possível apagar as movimentações antigas: falta a permissão de exclusão no banco de dados (tabela transactions). Desative a empresa por enquanto que ela some da tela, e peça para a Lovable criar essa permissão.",
     );
   }
+  if (customerIds.length > 0) {
+    const { error: txCustError } = await supabase
+      .from("transactions")
+      .delete()
+      .in("customer_id", customerIds);
+    if (txCustError) throw txCustError;
+  }
   // O delete com RLS pode "dar certo" sem apagar nada quando a política não
-  // casa — confere se sobrou alguma movimentação antes de continuar, porque
-  // existe um bloqueio no banco que impede apagar clientes com movimentações.
-  const { count: remainingTx, error: countError } = await supabase
-    .from("transactions")
-    .select("id", { count: "exact", head: true })
-    .eq("company_id", id);
-  if (countError) throw countError;
-  if ((remainingTx ?? 0) > 0) {
-    throw new Error(
-      `Ainda há ${remainingTx} movimentações da empresa que o banco não deixou apagar. A permissão de exclusão da tabela transactions não está valendo — peça para a Lovable verificar se ela foi aplicada de verdade.`,
-    );
+  // casa — confere se sobrou alguma movimentação dos clientes da empresa
+  // antes de continuar, porque o banco impede apagar clientes com movimentações.
+  if (customerIds.length > 0) {
+    const { count: remainingTx, error: countError } = await supabase
+      .from("transactions")
+      .select("id", { count: "exact", head: true })
+      .in("customer_id", customerIds);
+    if (countError) throw countError;
+    if ((remainingTx ?? 0) > 0) {
+      throw new Error(
+        `Ainda há ${remainingTx} movimentações dos clientes da empresa que o banco não deixou apagar. A permissão de exclusão da tabela transactions não está valendo — peça para a Lovable verificar se ela foi aplicada de verdade.`,
+      );
+    }
   }
   const tables = [
     "customers",
