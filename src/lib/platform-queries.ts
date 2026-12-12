@@ -147,6 +147,19 @@ export async function deleteCompany(id: string) {
       "Não foi possível apagar as movimentações antigas: falta a permissão de exclusão no banco de dados (tabela transactions). Desative a empresa por enquanto que ela some da tela, e peça para a Lovable criar essa permissão.",
     );
   }
+  // O delete com RLS pode "dar certo" sem apagar nada quando a política não
+  // casa — confere se sobrou alguma movimentação antes de continuar, porque
+  // existe um bloqueio no banco que impede apagar clientes com movimentações.
+  const { count: remainingTx, error: countError } = await supabase
+    .from("transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", id);
+  if (countError) throw countError;
+  if ((remainingTx ?? 0) > 0) {
+    throw new Error(
+      `Ainda há ${remainingTx} movimentações da empresa que o banco não deixou apagar. A permissão de exclusão da tabela transactions não está valendo — peça para a Lovable verificar se ela foi aplicada de verdade.`,
+    );
+  }
   const steps: [string, string][] = [
     ["customers", "company_id"],
     ["financial_entries", "company_id"],

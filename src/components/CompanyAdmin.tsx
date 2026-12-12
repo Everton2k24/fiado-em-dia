@@ -31,7 +31,12 @@ export function CompanyAdmin() {
     void qc.invalidateQueries({ queryKey: ["master-companies"] });
     void qc.invalidateQueries({ queryKey: ["user-access"] });
   };
-  const onError = (e: unknown) => toast.error(e instanceof Error ? e.message : "Erro");
+  const onError = (e: unknown) => {
+    // Erros do Supabase não são instâncias de Error — sem isso o aviso
+    // mostra só "Erro" e esconde o motivo de verdade.
+    const msg = e instanceof Error ? e.message : (e as { message?: string } | null)?.message;
+    toast.error(msg || "Erro");
+  };
 
   const create = useMutation({
     mutationFn: () => {
