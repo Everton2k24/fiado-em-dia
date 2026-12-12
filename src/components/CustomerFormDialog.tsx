@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createCustomer, updateCustomer, type CustomerWithTotals } from "@/lib/fiado-queries";
-import { findPotentialDuplicates } from "@/lib/format";
+import { createCustomer, createPurchase, updateCustomer, type CustomerWithTotals } from "@/lib/fiado-queries";
+import { findPotentialDuplicates, parseCurrencyInput } from "@/lib/format";
 
 interface CustomerFormDialogProps {
   open: boolean;
@@ -30,6 +30,7 @@ export function CustomerFormDialog({
   const [phone, setPhone] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [notes, setNotes] = useState("");
+  const [initialDebt, setInitialDebt] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function CustomerFormDialog({
       setPhone(customer?.phone ?? "");
       setIdentifier(customer?.identifier ?? "");
       setNotes(customer?.notes ?? "");
+      setInitialDebt("");
     }
   }, [open, customer]);
 
@@ -62,8 +64,30 @@ export function CustomerFormDialog({
         onOpenChange(false);
         onSaved?.(customer.id);
       } else {
+        const initialDebtCents = initialDebt.trim() ? parseCurrencyInput(initialDebt) : null;
+        if (initialDebt.trim() && initialDebtCents === null) {
+          toast.error("Dívida inicial inválida. Informe um valor como 120,00 ou deixe em branco.");
+          setSaving(false);
+          return;
+        }
         const created = await createCustomer({ name, phone, identifier, notes });
-        toast.success("Cliente cadastrado.");
+        if (initialDebtCents) {
+          try {
+            await createPurchase({
+              customerId: created.id,
+              amountCents: initialDebtCents,
+              description: "Dívida inicial (saldo trazido do caderno)",
+              clientRequestId: crypto.randomUUID(),
+            });
+            toast.success("Cliente cadastrado com a dívida inicial.");
+          } catch {
+            toast.error(
+              "Cliente criado, mas a dívida inicial não foi registrada. Lance a compra na aba Fiado.",
+            );
+          }
+        } else {
+          toast.success("Cliente cadastrado.");
+        }
         await queryClient.invalidateQueries({ queryKey: ["fiado-data"] });
         onOpenChange(false);
         onSaved?.(created.id);
@@ -126,6 +150,22 @@ export function CustomerFormDialog({
               placeholder="Anotações úteis sobre o cliente"
             />
           </div>
+
+          {!customer && (
+            <div className="space-y-1.5">
+              <Label htmlFor="cust-debt">Dívida inicial (opcional)</Label>
+              <Input
+                id="cust-debt"
+                inputMode="decimal"
+                value={initialDebt}
+                onChange={(e) => setInitialDebt(e.target.value)}
+                placeholder="Ex.: 120,00"
+              />
+              <p className="text-xs text-muted-foreground">
+                Valor que o cliente já deve (ex.: saldo trazido do caderno). O saldo dele já começa com esse valor.
+              </p>
+            </div>
+          )}
 
           {duplicates.length > 0 && (
             <div className="flex gap-2.5 rounded-lg border border-debt/30 bg-debt-soft p-3 text-xs text-debt">

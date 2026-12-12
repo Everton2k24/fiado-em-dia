@@ -7,7 +7,7 @@ import {
   parseCurrencyInput,
 } from "@/lib/format";
 
-describe("LF Controle de Fiado — regras de negócio", () => {
+describe("MeuCaixa — regras de negócio", () => {
   it("calcula saldo como soma das compras menos pagamentos (exemplo da especificação)", () => {
     const totals = computeCustomerTotals([
       { type: "purchase", amount_cents: 5000, balance_effect_cents: 5000, status: "active", occurred_at: "2026-12-01T12:00:00Z" },

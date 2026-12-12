@@ -1,6 +1,6 @@
 # Fiado em Dia
 
-LF — CONTROLE DE FIADO
+MEUCAIXA — GESTÃO DO COMÉRCIO
 
 
 
@@ -10,7 +10,7 @@ Documento de especificação funcional e técnica
 
 Versão: 0.1 — Documento inicial de planejamento
 
-Projeto: Sistema de controle interno para a LF Bebidas
+Projeto: Sistema de gestão para comércios de bairro (caixa, fiado, vendas e lucro)
 
 Plataforma prevista: Aplicação web responsiva (PWA)
 
@@ -32,7 +32,7 @@ Dispositivo prioritário: Smartphone Android
 
 
 
-Desenvolver um sistema digital para auxiliar no controle e na organização das operações internas da LF Bebidas.
+Desenvolver um sistema digital para auxiliar no controle e na organização das operações internas de um comércio de bairro.
 
 
 
@@ -48,7 +48,7 @@ O sistema deverá ser desenvolvido de forma modular, permitindo que novas funcio
 
 
 
-A LF é um pequeno estabelecimento comercial que trabalha com mercearia e depósito de bebidas.
+O projeto nasceu a partir da rotina de um pequeno estabelecimento de bairro (mercearia e depósito de bebidas), e o sistema é genérico para qualquer comércio de bairro.
 
 
 
@@ -1300,7 +1300,7 @@ Etapa 6 — Testes: realizar testes completos com dados fictícios.
 
 
 
-Etapa 7 — Validação prática: apresentar a aplicação para avaliação e verificar se o fluxo realmente atende à rotina da LF.
+Etapa 7 — Validação prática: apresentar a aplicação para avaliação e verificar se o fluxo realmente atende à rotina de um comércio de bairro.
 
 
 
@@ -1350,7 +1350,7 @@ As decisões não confirmadas deverão permanecer identificadas como pendentes, 
 
 
 
-Ao concluir a primeira versão, a LF deverá ter uma aplicação capaz de organizar digitalmente seus registros de fiado.
+Ao concluir a primeira versão, o comércio deverá ter uma aplicação capaz de organizar digitalmente seus registros de fiado.
 
 
 
@@ -1362,7 +1362,7 @@ A aplicação deverá ser simples na utilização, mas organizada internamente p
 
 
 
-Objetivo final do projeto: construir uma ferramenta útil para a operação real da LF, com estrutura técnica consistente, segurança adequada e possibilidade de expansão.
+Objetivo final do projeto: construir uma ferramenta útil para a operação real de um comércio de bairro, com estrutura técnica consistente, segurança adequada e possibilidade de expansão.
 
 This project was built with [Lovable](https://lovable.dev).
 

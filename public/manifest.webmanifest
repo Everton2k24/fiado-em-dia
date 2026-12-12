@@ -1,7 +1,7 @@
 {
-  "name": "LF — Controle de Fiado",
-  "short_name": "LF Fiado",
-  "description": "Sistema de controle interno de fiado da LF Bebidas.",
+  "name": "MeuCaixa — Gestão do Comércio",
+  "short_name": "MeuCaixa",
+  "description": "Sistema de gestão para comércios de bairro: caixa, fiado, vendas e lucro.",
   "start_url": "/inicio",
   "display": "standalone",
   "orientation": "portrait",
