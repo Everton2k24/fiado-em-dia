@@ -1,11 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, Plus, RotateCcw, ShoppingBag, UserPlus, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
 import { formatCurrency, formatDateTimeBR, paymentMethodLabel } from "@/lib/format";
-import { CustomerFormDialog } from "@/components/CustomerFormDialog";
 import { PaymentDialog, PurchaseDialog } from "@/components/TransactionDialogs";
 
 export const Route = createFileRoute("/_authenticated/inicio")({
@@ -44,7 +43,6 @@ function InicioPage() {
   const navigate = useNavigate();
   const { data } = useSuspenseQuery(fiadoDataQueryOptions());
   const [period, setPeriod] = useState<PeriodKey>("30d");
-  const [customerOpen, setCustomerOpen] = useState(false);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
 
@@ -111,16 +109,7 @@ function InicioPage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-3 gap-2.5" aria-label="Atalhos rápidos">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setCustomerOpen(true)}
-          className="flex h-auto flex-col gap-1.5 py-3.5 text-xs font-medium"
-        >
-          <UserPlus className="h-5 w-5 text-primary" />
-          <span>Novo cliente</span>
-        </Button>
+      <section className="grid grid-cols-2 gap-2.5" aria-label="Atalhos rápidos">
         <Button
           type="button"
           onClick={() => setPurchaseOpen(true)}
@@ -152,11 +141,10 @@ function InicioPage() {
           <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center">
             <p className="text-sm font-medium text-foreground">Nenhuma movimentação registrada ainda.</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Cadastre um cliente e registre a primeira compra no fiado para começar.
+              Cadastre um cliente na aba Fiado e registre a primeira compra para começar.
             </p>
-            <Button type="button" size="sm" className="mt-4 gap-1.5" onClick={() => setCustomerOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Cadastrar cliente
+            <Button type="button" size="sm" className="mt-4 gap-1.5" onClick={() => void navigate({ to: "/fiado" })}>
+              Ir para Fiado
             </Button>
           </div>
         ) : (
@@ -223,12 +211,6 @@ function InicioPage() {
         )}
       </section>
 
-      <CustomerFormDialog
-        open={customerOpen}
-        onOpenChange={setCustomerOpen}
-        existingCustomers={data.customers}
-        onSaved={(id) => void navigate({ to: "/clientes/$customerId", params: { customerId: id } })}
-      />
       <PurchaseDialog open={purchaseOpen} onOpenChange={setPurchaseOpen} customers={data.customers} />
       <PaymentDialog open={paymentOpen} onOpenChange={setPaymentOpen} customers={data.customers} />
     </div>

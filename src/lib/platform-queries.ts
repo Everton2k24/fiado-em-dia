@@ -134,6 +134,65 @@ export async function toggleCompanyStatus(id: string, currentStatus: string) {
   if (error) throw error;
 }
 
+export async function deleteCompany(id: string) {
+  // customers e transactions têm FK RESTRICT para companies: apagam-se primeiro.
+  // O resto (produtos, vendas, itens, pagamentos, financeiro, membros) tem CASCADE,
+  // mas apaga-se explicitamente para não depender disso.
+  const steps: [string, string][] = [
+    ["transactions", "company_id"],
+    ["customers", "company_id"],
+    ["financial_entries", "company_id"],
+    ["sale_payments", "company_id"],
+    ["sale_items", "company_id"],
+    ["sales", "company_id"],
+    ["products", "company_id"],
+    ["company_members", "company_id"],
+  ];
+  for (const [table, column] of steps) {
+    const { error } = await supabase.from(table).delete().eq(column, id);
+    if (error) throw error;
+  }
+  const { error } = await supabase.from("companies").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function createCompanyOwnerLogin(
+  companyId: string,
+  input: { name: string; email: string; password: string },
+) {
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (input.name.trim().length < 2) throw new Error("Informe o nome do dono.");
+  if (!cleanEmail.includes("@")) throw new Error("Informe um e-mail válido.");
+  if (input.password.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres.");
+
+  // Guarda a sessão do master: o signUp pode trocar a sessão se a confirmação
+  // de e-mail estiver desligada; depois ela é restaurada.
+  const {
+    data: { session: masterSession },
+  } = await supabase.auth.getSession();
+
+  const { error: signUpError } = await supabase.auth.signUp({
+    email: cleanEmail,
+    password: input.password,
+    options: { data: { display_name: input.name.trim() } },
+  });
+  if (signUpError) throw signUpError;
+
+  if (masterSession) {
+    const { error: restoreError } = await supabase.auth.setSession({
+      access_token: masterSession.access_token,
+      refresh_token: masterSession.refresh_token,
+    });
+    if (restoreError) {
+      throw new Error(
+        "Login do dono criado, mas sua sessão de master foi encerrada. Entre novamente com seu login para vincular o dono.",
+      );
+    }
+  }
+
+  await assignCompanyOwnerByEmail(companyId, cleanEmail);
+}
+
 export async function assignCompanyOwnerByEmail(companyId: string, email: string) {
   const cleanEmail = email.trim().toLowerCase();
   const { data: profiles, error: pErr } = await supabase

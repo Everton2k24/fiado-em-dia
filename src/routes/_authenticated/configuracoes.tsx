@@ -7,15 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { CompanyAdmin } from "@/components/CompanyAdmin";
 import { teamMembersQueryOptions, userAccessQueryOptions, type AppRole } from "@/lib/fiado-queries";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — MeuCaixa" },
-      { name: "description", content: "Perfil, equipe autorizada e instalação do aplicativo." },
+      { name: "description", content: "Perfil, equipe autorizada, cadastro de comércios e instalação do aplicativo." },
       { property: "og:title", content: "Configurações — MeuCaixa" },
-      { property: "og:description", content: "Perfil, equipe autorizada e instalação do aplicativo." },
+      { property: "og:description", content: "Perfil, equipe autorizada, cadastro de comércios e instalação do aplicativo." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -141,6 +142,13 @@ function ConfiguracoesPage() {
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {access?.isMaster && (
+        <section className="space-y-3">
+          <h2 className="text-sm font-bold">Cadastrar comércio</h2>
+          <CompanyAdmin />
         </section>
       )}
 
