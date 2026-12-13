@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   { to: "/financeiro", label: "Financeiro", icon: Landmark },
   { to: "/configuracoes", label: "Config.", icon: Settings },
 ] as const;
-const MOBILE_NAV = ["/inicio", "/caixa", "/vendas", "/fiado", "/configuracoes"];
+const MOBILE_NAV = ["/inicio", "/caixa", "/vendas", "/fiado", "/master", "/configuracoes"];
 
 interface AppShellProps {
   access: UserAccess;
@@ -26,12 +26,13 @@ export function AppShell({ access, children }: AppShellProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const queryClient = useQueryClient();
   const nav = access.isMaster ? [...NAV_ITEMS, { to: "/master", label: "Master", icon: ShieldCheck } as const] : NAV_ITEMS;
+  const mobileNav = nav.filter((n) => MOBILE_NAV.includes(n.to));
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 justify-between px-4">
-          <Link to="/inicio" className="flex items-center gap-2.5">
+          <Link to={access.isMaster ? "/master" : "/inicio"} className="flex items-center gap-2.5">
             <img src="/logo-meucaixa.webp" alt="MeuCaixa" className="h-8 w-8 rounded-lg" />
             <div className="min-w-0 leading-tight">
               <span className="block font-semibold tracking-tight text-foreground">MeuCaixa</span>
@@ -90,8 +91,8 @@ export function AppShell({ access, children }: AppShellProps) {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         aria-label="Navegação inferior"
       >
-        <div className="grid grid-cols-5">
-          {NAV_ITEMS.filter((n) => MOBILE_NAV.includes(n.to)).map(({ to, label, icon: Icon }) => {
+        <div className={`grid ${mobileNav.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
+          {mobileNav.map(({ to, label, icon: Icon }) => {
             const active = pathname === to || pathname.startsWith(`${to}/`);
             return (
               <Link

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { isCurrentUserMaster } from "@/lib/fiado-queries";
 import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
@@ -33,10 +34,16 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [checkEmailMessage, setCheckEmailMessage] = useState<string | null>(null);
 
+  /** Depois de entrar: o master cai no painel dele, o dono cai na empresa dele. */
+  async function goHome() {
+    const master = await isCurrentUserMaster();
+    void navigate({ to: master ? "/master" : "/inicio", replace: true });
+  }
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
-        void navigate({ to: "/inicio", replace: true });
+        void goHome();
       }
     });
   }, [navigate]);
@@ -51,7 +58,7 @@ function AuthPage() {
       if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
-        void navigate({ to: "/inicio", replace: true });
+        void goHome();
       } else if (mode === "signup") {
         if (displayName.trim().length < 2) {
           toast.error("Informe seu nome.");
@@ -68,7 +75,7 @@ function AuthPage() {
         });
         if (error) throw error;
         if (data.session) {
-          void navigate({ to: "/inicio", replace: true });
+          void goHome();
         } else {
           setCheckEmailMessage("Enviamos um link de confirmação para o seu e-mail. Confirme para continuar.");
         }
@@ -99,7 +106,7 @@ function AuthPage() {
         return;
       }
       if (result.redirected) return;
-      void navigate({ to: "/inicio", replace: true });
+      void goHome();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao entrar.");
       setLoading(false);

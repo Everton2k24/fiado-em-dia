@@ -1,18 +1,21 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, Trash2 } from "lucide-react";
+import { Building2, FlaskConical, LogIn, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   assignCompanyOwnerByEmail,
   createCompany,
   createCompanyOwnerLogin,
+  createDemoCompany,
   deleteCompany,
   masterCompaniesQueryOptions,
   removeCompanyOwner,
   toggleCompanyStatus,
 } from "@/lib/platform-queries";
+import { setStoredCompanyId } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 
 /**
@@ -23,6 +26,7 @@ import { useActiveCompany } from "@/hooks/use-active-company";
 export function CompanyAdmin() {
   const { access } = useActiveCompany();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: companies = [] } = useQuery({ ...masterCompaniesQueryOptions(), enabled: Boolean(access?.isMaster) });
   const [form, setForm] = useState({ name: "", segment: "", phone: "", address: "" });
   const [emails, setEmails] = useState<Record<string, string>>({});
@@ -50,6 +54,20 @@ export function CompanyAdmin() {
     },
     onError,
   });
+  const createDemo = useMutation({
+    mutationFn: () => createDemoCompany(),
+    onSuccess: () => {
+      toast.success("Empresa de teste criada");
+      refresh();
+    },
+    onError,
+  });
+  /** Entra na interface da empresa para testar ou ver o que o dono vê. Permanente: serve para testar antes de entregar e para conferir qualquer problema depois da venda. */
+  function openAsCompany(id: string) {
+    setStoredCompanyId(id);
+    void qc.invalidateQueries();
+    void navigate({ to: "/inicio" });
+  }
   const toggle = useMutation({
     mutationFn: (c: { id: string; status: string }) => toggleCompanyStatus(c.id, c.status),
     onSuccess: refresh,
@@ -90,6 +108,26 @@ export function CompanyAdmin() {
 
   return (
     <div className="space-y-4">
+      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <FlaskConical className="h-4 w-4 text-primary" />
+          <h2 className="font-semibold">Empresa de teste</h2>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Cria um mercadinho de exemplo com 12 produtos e 2 clientes (um com dívida inicial) para testar o sistema
+          inteiro sem cadastrar nada na mão. Depois é só excluir como qualquer empresa.
+        </p>
+        <Button
+          variant="outline"
+          className="w-full gap-1.5"
+          disabled={createDemo.isPending}
+          onClick={() => createDemo.mutate()}
+        >
+          <FlaskConical className="h-4 w-4" />
+          Criar empresa de teste
+        </Button>
+      </div>
+
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary" />
@@ -143,6 +181,13 @@ export function CompanyAdmin() {
                 {c.status === "active" ? "Desativar" : "Ativar"}
               </Button>
             </div>
+
+            {c.status === "active" && (
+              <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => openAsCompany(c.id)}>
+                <LogIn className="h-4 w-4" />
+                Abrir como empresa
+              </Button>
+            )}
 
             {c.owners.map((o) => (
               <div key={o.id} className="flex items-center justify-between gap-2 text-sm">

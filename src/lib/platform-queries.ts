@@ -128,6 +128,80 @@ export async function createCompany(input: {
   return data;
 }
 
+/** Produtos de exemplo de um mercadinho, com preço de venda e de custo. */
+const DEMO_PRODUCTS: { name: string; category: string; unit: string; sale: number; cost: number }[] = [
+  { name: "Arroz branco 5kg", category: "Mercearia", unit: "un", sale: 2490, cost: 1990 },
+  { name: "Feijão carioca 1kg", category: "Mercearia", unit: "un", sale: 749, cost: 590 },
+  { name: "Açúcar cristal 1kg", category: "Mercearia", unit: "un", sale: 499, cost: 380 },
+  { name: "Café torrado 500g", category: "Mercearia", unit: "un", sale: 1590, cost: 1250 },
+  { name: "Óleo de soja 900ml", category: "Mercearia", unit: "un", sale: 799, cost: 640 },
+  { name: "Leite integral 1L", category: "Laticínios", unit: "un", sale: 549, cost: 460 },
+  { name: "Pão francês", category: "Padaria", unit: "un", sale: 75, cost: 45 },
+  { name: "Refrigerante cola 2L", category: "Bebidas", unit: "un", sale: 999, cost: 720 },
+  { name: "Macarrão espaguete 500g", category: "Mercearia", unit: "un", sale: 399, cost: 290 },
+  { name: "Farinha de mandioca 1kg", category: "Mercearia", unit: "un", sale: 649, cost: 490 },
+  { name: "Sabão em pó 800g", category: "Limpeza", unit: "un", sale: 1290, cost: 980 },
+  { name: "Água sanitária 1L", category: "Limpeza", unit: "un", sale: 349, cost: 240 },
+];
+
+/**
+ * Cria uma empresa de teste com produtos e clientes de exemplo, para o master
+ * testar o sistema inteiro (caixa, fiado, painel, lucro) sem cadastrar nada
+ * na mão. Sem dono vinculado: o master entra nela pelo botão "Abrir como
+ * empresa". Depois é só excluir como qualquer empresa.
+ */
+export async function createDemoCompany() {
+  const company = await createCompany({ name: "Mercadinho Teste", segment: "Mercadinho" });
+  const companyId = (company as { id: string }).id;
+  const { error: prodError } = await supabase.from("products").insert(
+    DEMO_PRODUCTS.map((p) => ({
+      company_id: companyId,
+      name: p.name,
+      barcode: null,
+      unit: p.unit,
+      category: p.category,
+      sale_price_cents: p.sale,
+      cost_price_cents: p.cost,
+      active: true,
+    })),
+  );
+  if (prodError) throw prodError;
+  const { data: auth } = await supabase.auth.getUser();
+  const { data: joao, error: custError } = await supabase
+    .from("customers")
+    .insert({
+      company_id: companyId,
+      name: "João Teste",
+      phone: "(84) 99999-0001",
+      identifier: null,
+      notes: "Cliente de teste",
+      created_by: auth.user?.id ?? null,
+    })
+    .select()
+    .single();
+  if (custError) throw custError;
+  const { error: mariaError } = await supabase.from("customers").insert({
+    company_id: companyId,
+    name: "Maria Teste",
+    phone: "(84) 99999-0002",
+    identifier: null,
+    notes: "Cliente de teste",
+    created_by: auth.user?.id ?? null,
+  });
+  if (mariaError) throw mariaError;
+  const { error: txError } = await supabase.from("transactions").insert({
+    company_id: companyId,
+    customer_id: (joao as { id: string }).id,
+    type: "purchase",
+    amount_cents: 4250,
+    description: "Dívida inicial (saldo trazido do caderno)",
+    occurred_at: new Date().toISOString(),
+    client_request_id: crypto.randomUUID(),
+  });
+  if (txError) throw txError;
+  return company;
+}
+
 export async function toggleCompanyStatus(id: string, currentStatus: string) {
   const nextStatus = currentStatus === "active" ? "inactive" : "active";
   const { error } = await supabase.from("companies").update({ status: nextStatus }).eq("id", id);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { isCurrentUserMaster } from "@/lib/fiado-queries";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -23,10 +24,12 @@ function Index() {
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (data.session) {
         setSignedIn(true);
-        void navigate({ to: "/inicio", replace: true });
+        // O master cai no painel dele, não na interface de uma empresa.
+        const master = await isCurrentUserMaster();
+        void navigate({ to: master ? "/master" : "/inicio", replace: true });
       }
     });
   }, [navigate]);

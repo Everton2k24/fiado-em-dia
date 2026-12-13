@@ -11,6 +11,10 @@ function MasterPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">Painel Master</h1>
+      <p className="text-sm text-muted-foreground">
+        Aqui você administra as empresas. Para testar uma empresa, abra ela como empresa — dá para entrar e sair
+        quando quiser.
+      </p>
       <CompanyAdmin />
     </div>
   );

@@ -77,6 +77,25 @@ export interface TeamMemberRow {
   roles: AppRole[];
 }
 
+/**
+ * Diz se o usuário logado é master, lendo o próprio papel no banco.
+ * Usado nas telas de entrada (index/auth) para o master cair no Painel
+ * Master em vez da interface de uma empresa.
+ */
+export async function isCurrentUserMaster(): Promise<boolean> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+  const { data } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .eq("role", "master")
+    .maybeSingle();
+  return Boolean(data);
+}
+
 export const userAccessQueryOptions = () =>
   queryOptions({
     queryKey: ["user-access"],
