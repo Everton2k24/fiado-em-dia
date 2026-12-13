@@ -7,16 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { CompanyAdmin } from "@/components/CompanyAdmin";
 import { teamMembersQueryOptions, userAccessQueryOptions, type AppRole } from "@/lib/fiado-queries";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — MeuCaixa" },
-      { name: "description", content: "Perfil, equipe autorizada, cadastro de comércios e instalação do aplicativo." },
+      { name: "description", content: "Perfil, senha de acesso e equipe autorizada." },
       { property: "og:title", content: "Configurações — MeuCaixa" },
-      { property: "og:description", content: "Perfil, equipe autorizada, cadastro de comércios e instalação do aplicativo." },
+      { property: "og:description", content: "Perfil, senha de acesso e equipe autorizada." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,6 +30,9 @@ function ConfiguracoesPage() {
   const { data: access } = useSuspenseQuery(userAccessQueryOptions());
   const [displayName, setDisplayName] = useState(access?.displayName ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const { data: teamMembers } = useQuery({
     ...teamMembersQueryOptions(),
@@ -72,6 +74,30 @@ function ConfiguracoesPage() {
       await queryClient.invalidateQueries({ queryKey: ["team-members"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar permissão.");
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("A senha precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("As senhas não conferem.");
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      toast.success("Senha alterada.");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao alterar a senha.");
+    } finally {
+      setChangingPassword(false);
     }
   }
 
@@ -145,12 +171,37 @@ function ConfiguracoesPage() {
         </section>
       )}
 
-      {access?.isMaster && (
-        <section className="space-y-3">
-          <h2 className="text-sm font-bold">Cadastrar comércio</h2>
-          <CompanyAdmin />
-        </section>
-      )}
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h2 className="text-sm font-bold">Alterar senha</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Troca a senha da sua conta. Na próxima vez que entrar, use a senha nova.
+        </p>
+        <form onSubmit={handleChangePassword} className="mt-3.5 flex flex-col gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor="cfg-new-password" className="text-xs">Nova senha (mín. 6 caracteres)</Label>
+            <Input
+              id="cfg-new-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="cfg-confirm-password" className="text-xs">Confirmar nova senha</Label>
+            <Input
+              id="cfg-confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={changingPassword}>
+            {changingPassword ? "Alterando..." : "Alterar senha"}
+          </Button>
+        </form>
+      </section>
 
       <Button type="button" variant="outline" className="h-11 w-full gap-2 text-destructive" onClick={handleSignOut}>
         <LogOut className="h-4 w-4" />

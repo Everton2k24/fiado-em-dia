@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Users, Wallet, Settings, ShoppingCart, Package, Receipt, Landmark, ShieldCheck } from "lucide-react";
-import { setStoredCompanyId } from "@/lib/fiado-queries";
+import { setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserAccess } from "@/lib/fiado-queries";
 
@@ -67,6 +67,7 @@ export function AppShell({ access, children }: AppShellProps) {
               value={access.activeCompanyId ?? ""}
               onChange={(e) => {
                 setStoredCompanyId(e.target.value);
+                if (access.isMaster) setViewingAsCompany(true);
                 void queryClient.invalidateQueries();
               }}
             >

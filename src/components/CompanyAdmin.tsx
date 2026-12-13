@@ -15,13 +15,13 @@ import {
   removeCompanyOwner,
   toggleCompanyStatus,
 } from "@/lib/platform-queries";
-import { setStoredCompanyId } from "@/lib/fiado-queries";
+import { setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 
 /**
  * Administração de comércios (só o master vê).
- * Usado no Painel Master e na aba de Configurações, para o master não
- * precisar procurar a tela escondida no menu do computador.
+ * Vive no Painel Master. Não vai para Configurações: lá ficam só perfil,
+ * senha e equipe, para as duas abas não repetirem a mesma coisa.
  */
 export function CompanyAdmin() {
   const { access } = useActiveCompany();
@@ -65,6 +65,7 @@ export function CompanyAdmin() {
   /** Entra na interface da empresa para testar ou ver o que o dono vê. Permanente: serve para testar antes de entregar e para conferir qualquer problema depois da venda. */
   function openAsCompany(id: string) {
     setStoredCompanyId(id);
+    setViewingAsCompany(true);
     void qc.invalidateQueries();
     void navigate({ to: "/inicio" });
   }

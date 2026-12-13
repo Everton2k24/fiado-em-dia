@@ -96,6 +96,30 @@ export async function isCurrentUserMaster(): Promise<boolean> {
   return Boolean(data);
 }
 
+const VIEWING_AS_COMPANY_KEY = "meucaixa-viewing-as-company";
+
+/**
+ * Marca se o master está vendo o sistema como uma empresa (botão "Abrir como
+ * empresa"). Enquanto a marca existe, o /inicio mostra a empresa; sem ela, o
+ * master cai no Painel Master. Vive só na aba atual (sessionStorage).
+ */
+export function isViewingAsCompany(): boolean {
+  try {
+    return sessionStorage.getItem(VIEWING_AS_COMPANY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setViewingAsCompany(value: boolean) {
+  try {
+    if (value) sessionStorage.setItem(VIEWING_AS_COMPANY_KEY, "1");
+    else sessionStorage.removeItem(VIEWING_AS_COMPANY_KEY);
+  } catch {
+    /* armazenamento indisponível: segue sem a marca */
+  }
+}
+
 export const userAccessQueryOptions = () =>
   queryOptions({
     queryKey: ["user-access"],
