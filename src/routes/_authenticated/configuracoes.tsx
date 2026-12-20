@@ -1,21 +1,21 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { LogOut, Shield } from "lucide-react";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { KeyRound, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { teamMembersQueryOptions, userAccessQueryOptions, type AppRole } from "@/lib/fiado-queries";
+import { userAccessQueryOptions } from "@/lib/fiado-queries";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   head: () => ({
     meta: [
       { title: "Configurações — MeuCaixa" },
-      { name: "description", content: "Perfil, senha de acesso e equipe autorizada." },
+      { name: "description", content: "Perfil e senha de acesso." },
       { property: "og:title", content: "Configurações — MeuCaixa" },
-      { property: "og:description", content: "Perfil, senha de acesso e equipe autorizada." },
+      { property: "og:description", content: "Perfil e senha de acesso." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -30,14 +30,15 @@ function ConfiguracoesPage() {
   const { data: access } = useSuspenseQuery(userAccessQueryOptions());
   const [displayName, setDisplayName] = useState(access?.displayName ?? "");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+  const [sendingRecovery, setSendingRecovery] = useState(false);
 
-  const { data: teamMembers } = useQuery({
-    ...teamMembersQueryOptions(),
-    enabled: Boolean(access?.isAdmin),
-  });
+  const roleLabel = access?.isMaster ? "Master" : access?.isOwner ? "Dono" : access?.isAdmin ? "Administrador" : "Operador";
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -54,7 +55,6 @@ function ConfiguracoesPage() {
       if (error) throw error;
       toast.success("Nome atualizado.");
       await queryClient.invalidateQueries({ queryKey: ["user-access"] });
-      await queryClient.invalidateQueries({ queryKey: ["fiado-data"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao atualizar perfil.");
     } finally {
@@ -62,25 +62,11 @@ function ConfiguracoesPage() {
     }
   }
 
-  async function handleSetRole(userId: string, role: AppRole | "none") {
-    try {
-      const { error: delErr } = await supabase.from("user_roles").delete().eq("user_id", userId);
-      if (delErr) throw delErr;
-      if (role !== "none") {
-        const { error: insErr } = await supabase.from("user_roles").insert({ user_id: userId, role });
-        if (insErr) throw insErr;
-      }
-      toast.success("Permissão atualizada.");
-      await queryClient.invalidateQueries({ queryKey: ["team-members"] });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao atualizar permissão.");
-    }
-  }
-
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
+    if (!access) return;
     if (newPassword.length < 6) {
-      toast.error("A senha precisa ter pelo menos 6 caracteres.");
+      toast.error("A senha nova precisa ter pelo menos 6 caracteres.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -89,15 +75,42 @@ function ConfiguracoesPage() {
     }
     setChangingPassword(true);
     try {
+      // Confere a senha atual antes de trocar: se estiver errada, não troca.
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: access.email,
+        password: currentPassword,
+      });
+      if (signInError) {
+        toast.error("Senha atual incorreta.");
+        return;
+      }
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
       toast.success("Senha alterada.");
+      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setShowPasswordForm(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao alterar a senha.");
     } finally {
       setChangingPassword(false);
+    }
+  }
+
+  async function handleForgotCurrentPassword() {
+    if (!access) return;
+    setSendingRecovery(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(access.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success(`Enviamos um link de recuperação para ${access.email}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao enviar o link de recuperação.");
+    } finally {
+      setSendingRecovery(false);
     }
   }
 
@@ -115,11 +128,11 @@ function ConfiguracoesPage() {
       <section className="rounded-xl border border-border bg-card p-4">
         <h2 className="text-sm font-bold">Seu perfil</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {access?.email} • {access?.isAdmin ? "Administrador" : "Operador"}
+          {access?.email} • {roleLabel}
         </p>
         <form onSubmit={handleSaveProfile} className="mt-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-end">
           <div className="flex-1 space-y-1">
-            <Label htmlFor="cfg-name" className="text-xs">Nome exibido nos lançamentos</Label>
+            <Label htmlFor="cfg-name" className="text-xs">Seu nome</Label>
             <Input id="cfg-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required />
           </div>
           <Button type="submit" disabled={savingProfile}>
@@ -128,79 +141,69 @@ function ConfiguracoesPage() {
         </form>
       </section>
 
-      {access?.isAdmin && (
-        <section className="rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-bold">Equipe e permissões</h2>
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Novas contas ficam bloqueadas até um administrador liberar o acesso como Operador ou Administrador.
-          </p>
-
-          <ul className="mt-3 divide-y divide-border">
-            {(teamMembers ?? []).map((member) => {
-              const currentRole: AppRole | "none" = member.roles.includes("admin")
-                ? "admin"
-                : member.roles.includes("operator")
-                  ? "operator"
-                  : "none";
-              const isSelf = member.id === access.userId;
-
-              return (
-                <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{member.display_name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{member.email ?? "—"}</p>
-                  </div>
-                  <select
-                    value={currentRole}
-                    disabled={isSelf}
-                    onChange={(e) => handleSetRole(member.id, e.target.value as AppRole | "none")}
-                    aria-label={`Permissão de ${member.display_name}`}
-                    className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium disabled:opacity-60"
-                  >
-                    <option value="none">Sem acesso</option>
-                    <option value="operator">Operador</option>
-                    <option value="admin">Administrador</option>
-                  </select>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
       <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="text-sm font-bold">Alterar senha</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Troca a senha da sua conta. Na próxima vez que entrar, use a senha nova.
-        </p>
-        <form onSubmit={handleChangePassword} className="mt-3.5 flex flex-col gap-2.5">
-          <div className="space-y-1">
-            <Label htmlFor="cfg-new-password" className="text-xs">Nova senha (mín. 6 caracteres)</Label>
-            <Input
-              id="cfg-new-password"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cfg-confirm-password" className="text-xs">Confirmar nova senha</Label>
-            <Input
-              id="cfg-confirm-password"
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
-          </div>
-          <Button type="submit" disabled={changingPassword}>
-            {changingPassword ? "Alterando..." : "Alterar senha"}
+        <h2 className="text-sm font-bold">Segurança</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">Senha de acesso da sua conta.</p>
+
+        {!showPasswordForm ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-3.5 w-full gap-2"
+            onClick={() => setShowPasswordForm(true)}
+          >
+            <KeyRound className="h-4 w-4" />
+            Alterar senha
           </Button>
-        </form>
+        ) : (
+          <form onSubmit={handleChangePassword} className="mt-3.5 flex flex-col gap-2.5">
+            <div className="space-y-1">
+              <Label htmlFor="cfg-current-password" className="text-xs">Senha atual</Label>
+              <Input
+                id="cfg-current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="cfg-new-password" className="text-xs">Nova senha (mín. 6 caracteres)</Label>
+              <Input
+                id="cfg-new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="cfg-confirm-password" className="text-xs">Confirmar nova senha</Label>
+              <Input
+                id="cfg-confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+              />
+            </div>
+            <Button type="submit" disabled={changingPassword}>
+              {changingPassword ? "Alterando..." : "Salvar nova senha"}
+            </Button>
+            <button
+              type="button"
+              className="self-center text-xs font-medium text-primary disabled:opacity-60"
+              disabled={sendingRecovery}
+              onClick={handleForgotCurrentPassword}
+            >
+              {sendingRecovery ? "Enviando link..." : "Esqueci a senha atual"}
+            </button>
+            <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+              Se você esqueceu a senha atual, a gente manda um link de recuperação para o seu e-mail e você cria uma
+              senha nova por lá.
+            </p>
+          </form>
+        )}
       </section>
 
       <Button type="button" variant="outline" className="h-11 w-full gap-2 text-destructive" onClick={handleSignOut}>

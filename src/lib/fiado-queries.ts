@@ -70,14 +70,6 @@ export interface TransactionRow {
   creator_name?: string;
 }
 
-export interface TeamMemberRow {
-  id: string;
-  display_name: string;
-  email: string | null;
-  created_at: string;
-  roles: AppRole[];
-}
-
 /**
  * Diz se o usuário logado é master, lendo o próprio papel no banco.
  * Usado nas telas de entrada (index/auth) para o master cair no Painel
@@ -248,34 +240,6 @@ export const fiadoDataQueryOptions = (companyId?: string | null) =>
       return { customers, transactions };
     },
     staleTime: 10_000,
-  });
-
-export const teamMembersQueryOptions = () =>
-  queryOptions({
-    queryKey: ["team-members"],
-    queryFn: async (): Promise<TeamMemberRow[]> => {
-      const [profilesRes, rolesRes] = await Promise.all([
-        supabase.from("profiles").select("id, display_name, email, created_at").order("created_at", { ascending: true }),
-        supabase.from("user_roles").select("user_id, role"),
-      ]);
-      if (profilesRes.error) throw profilesRes.error;
-      if (rolesRes.error) throw rolesRes.error;
-
-      const roleMap = new Map<string, AppRole[]>();
-      for (const r of rolesRes.data ?? []) {
-        const list = roleMap.get(r.user_id) ?? [];
-        list.push(r.role as AppRole);
-        roleMap.set(r.user_id, list);
-      }
-
-      return (profilesRes.data ?? []).map((p) => ({
-        id: p.id,
-        display_name: p.display_name || "Sem nome",
-        email: p.email,
-        created_at: p.created_at,
-        roles: roleMap.get(p.id) ?? [],
-      }));
-    },
   });
 
 export async function createCustomer(input: {
