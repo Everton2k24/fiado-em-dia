@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ClipboardCheck, KeyRound, LogIn, Mail } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, Info, KeyRound, LogIn, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,12 +13,13 @@ import { setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { formatCurrency, formatDateBR, formatDateTimeBR } from "@/lib/format";
 import { manageOwnerAccount } from "@/lib/manage-owner-account.functions";
 import {
-  companyCheckQueryOptions,
+  companyDiagnosisQueryOptions,
   masterCompaniesQueryOptions,
   toggleCompanyStatus,
   updateCompanyDetails,
-  type CompanyCheck,
+  type CompanyDiagnosis,
   type CompanyRow,
+  type DiagnosisFinding,
 } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/empresas/$companyId")({
@@ -76,7 +77,70 @@ function CompanyDetail({ company }: { company: CompanyRow }) {
     address: company.address ?? "",
   });
 
-  const check = useQuery({ ...companyCheckQueryOptions(company.id), enabled: false });
+  const manageAccount = useServerFn(manageOwnerAccount);
+  const diagnosis = useQuery({
+    ...companyDiagnosisQueryOptions({ id: company.id, status: company.status, ownersCount: company.owners.length }),
+    enabled: false,
+  });
+  const [accountFindings, setAccountFindings] = useState<DiagnosisFinding[] | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  async function handleCheck() {
+    setChecking(true);
+    try {
+      const [, findings] = await Promise.all([
+        diagnosis.refetch().then((result) => {
+          if (result.error) throw result.error;
+        }),
+        checkOwnerAccounts(),
+      ]);
+      setAccountFindings(findings);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  /** Confere a conta de cada dono: e-mail confirmado e se já entrou alguma vez. */
+  async function checkOwnerAccounts(): Promise<DiagnosisFinding[]> {
+    const findings: DiagnosisFinding[] = [];
+    for (const owner of company.owners) {
+      try {
+        const result = await manageAccount({ data: { action: "account-status", userId: owner.user_id } });
+        if (result.action !== "account-status") continue;
+        if (!result.emailConfirmedAt) {
+          findings.push({
+            severity: "problem",
+            title: "E-mail do dono não confirmado",
+            detail: `A conta de ${owner.display_name} (${result.email ?? owner.email ?? "sem e-mail"}) ainda não confirmou o e-mail, então ele pode não conseguir entrar no sistema.`,
+            action: "Troca o e-mail dele aqui embaixo, pode ser o mesmo e-mail, que confirma na hora.",
+          });
+        }
+        if (!result.lastSignInAt) {
+          findings.push({
+            severity: "warning",
+            title: "Dono nunca entrou",
+            detail: `A conta de ${owner.display_name} foi criada, mas ele nunca fez login. Pode ter travado na senha ou nem tentou ainda.`,
+            action: "Chama o dono pra saber; se for a senha, redefine aqui embaixo e passa pra ele.",
+          });
+        } else {
+          findings.push({
+            severity: "info",
+            title: "Último login do dono",
+            detail: `${owner.display_name} entrou pela última vez em ${formatDateTimeBR(result.lastSignInAt)}.`,
+          });
+        }
+      } catch (err) {
+        findings.push({
+          severity: "warning",
+          title: "Não consegui conferir a conta do dono",
+          detail: errorMessage(err),
+        });
+      }
+    }
+    return findings;
+  }
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["master-companies"] });
@@ -127,21 +191,15 @@ function CompanyDetail({ company }: { company: CompanyRow }) {
           <h2 className="font-semibold">Checagem</h2>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Aperta o botão e o sistema confere como essa empresa está: se tem dono, produtos, vendas, fiado e quando foi
-          a última movimentação.
+          Aperta o botão e o sistema faz uma varredura nessa empresa: procura o que pode estar quebrando o uso, diz a
+          causa e o que fazer pra resolver.
         </p>
-        <Button
-          className="w-full"
-          disabled={check.isFetching}
-          onClick={() => {
-            void check.refetch().then((result) => {
-              if (result.error) toast.error(errorMessage(result.error));
-            });
-          }}
-        >
-          {check.isFetching ? "Checando..." : check.data ? "Checar de novo" : "Fazer checagem"}
+        <Button className="w-full" disabled={checking} onClick={() => void handleCheck()}>
+          {checking ? "Checando..." : diagnosis.data ? "Checar de novo" : "Fazer checagem"}
         </Button>
-        {check.data && <CheckReport company={company} check={check.data} />}
+        {diagnosis.data && (
+          <DiagnosisReport company={company} diagnosis={diagnosis.data} accountFindings={accountFindings ?? []} />
+        )}
       </section>
 
       <section className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -209,22 +267,39 @@ function CompanyDetail({ company }: { company: CompanyRow }) {
   );
 }
 
-function CheckReport({ company, check }: { company: CompanyRow; check: CompanyCheck }) {
-  const active = company.status === "active";
-  const daysSinceMovement = check.lastMovementAt
-    ? Math.floor((Date.now() - new Date(check.lastMovementAt).getTime()) / 86_400_000)
-    : null;
+const SEVERITY_ORDER: Record<DiagnosisFinding["severity"], number> = { problem: 0, warning: 1, info: 2 };
 
-  const verdict = !active
-    ? "Empresa inativa."
-    : daysSinceMovement === null
-      ? "Empresa ativa, mas ainda sem uso registrado."
-      : daysSinceMovement > 7
-        ? `Sem movimentação há ${daysSinceMovement} dias. Vale conferir com o dono.`
-        : "Empresa ativa e usando o sistema.";
+function FindingIcon({ severity }: { severity: DiagnosisFinding["severity"] }) {
+  if (severity === "problem") return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />;
+  if (severity === "warning") return <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />;
+  return <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />;
+}
+
+function DiagnosisReport({
+  company,
+  diagnosis,
+  accountFindings,
+}: {
+  company: CompanyRow;
+  diagnosis: CompanyDiagnosis;
+  accountFindings: DiagnosisFinding[];
+}) {
+  const check = diagnosis.summary;
+  const findings = [...accountFindings, ...diagnosis.findings].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  );
+  const problems = findings.filter((f) => f.severity === "problem").length;
+  const warnings = findings.filter((f) => f.severity === "warning").length;
+
+  const verdict =
+    problems > 0
+      ? `Encontrei ${problems} ${problems === 1 ? "problema" : "problemas"} nessa empresa.`
+      : warnings > 0
+        ? `Funcionando, mas com ${warnings} ${warnings === 1 ? "ponto" : "pontos"} de atenção.`
+        : "Nenhum problema encontrado. Tá tudo funcionando.";
 
   const lines: { label: string; value: string }[] = [
-    { label: "Situação", value: active ? "Ativa" : "Inativa" },
+    { label: "Situação", value: company.status === "active" ? "Ativa" : "Inativa" },
     {
       label: "Dono",
       value:
@@ -254,9 +329,32 @@ function CheckReport({ company, check }: { company: CompanyRow; check: CompanyCh
   ];
 
   return (
-    <div className="space-y-2.5 rounded-lg border border-border bg-background p-3">
-      <p className="text-sm font-semibold">{verdict}</p>
-      <dl className="space-y-1.5">
+    <div className="space-y-3 rounded-lg border border-border bg-background p-3">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        {problems > 0 ? (
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+        ) : warnings > 0 ? (
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+        )}
+        {verdict}
+      </p>
+
+      <ul className="space-y-2.5">
+        {findings.map((finding, i) => (
+          <li key={`${finding.title}-${i}`} className="flex gap-2">
+            <FindingIcon severity={finding.severity} />
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{finding.title}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{finding.detail}</p>
+              {finding.action && <p className="text-xs leading-relaxed font-medium">O que fazer: {finding.action}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <dl className="space-y-1.5 border-t border-border pt-2.5">
         {lines.map((line) => (
           <div key={line.label} className="flex items-baseline justify-between gap-3 text-sm">
             <dt className="shrink-0 text-muted-foreground">{line.label}</dt>

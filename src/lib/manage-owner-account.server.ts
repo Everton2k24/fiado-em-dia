@@ -20,6 +20,25 @@ export async function manageOwnerAccountForCaller(
 
   const data = manageOwnerAccountSchema.parse(input);
   const admin = await loadAdmin();
+
+  if (data.action === "account-status") {
+    // Checagem da conta do dono: e-mail confirmado? Já entrou alguma vez?
+    const { data: found, error } = await admin.auth.admin.getUserById(data.userId);
+    if (error || !found?.user) {
+      throw new Error("Não foi possível conferir a conta. Verifique o usuário e tente novamente.");
+    }
+    const user = found.user;
+    return {
+      success: true as const,
+      action: data.action,
+      userId: data.userId,
+      email: user.email ?? null,
+      emailConfirmedAt: user.email_confirmed_at ?? null,
+      lastSignInAt: user.last_sign_in_at ?? null,
+      createdAt: user.created_at ?? null,
+    };
+  }
+
   const attributes = data.action === "reset-password"
     ? { password: data.newPassword }
     : { email: data.newEmail, email_confirm: true };
@@ -28,7 +47,11 @@ export async function manageOwnerAccountForCaller(
   if (data.action === "change-email") {
     // Mantém o e-mail exibido nas telas igual ao e-mail de acesso.
     // Se isso falhar, a troca já valeu — não transforma sucesso em erro.
-    await admin.from("profiles").update({ email: data.newEmail }).eq("id", data.userId);
+    try {
+      await admin.from("profiles").update({ email: data.newEmail }).eq("id", data.userId);
+    } catch {
+      /* exibição desatualizada é menor que reportar erro numa troca que valeu */
+    }
   }
   return { success: true as const, action: data.action, userId: data.userId };
 }

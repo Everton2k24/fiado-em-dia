@@ -236,54 +236,122 @@ export interface CompanyCheck {
   lastMovementAt: string | null;
 }
 
+export interface DiagnosisFinding {
+  severity: "problem" | "warning" | "info";
+  title: string;
+  detail: string;
+  action?: string;
+}
+
+export interface CompanyDiagnosis {
+  summary: CompanyCheck;
+  findings: DiagnosisFinding[];
+  dbResponseMs: number;
+}
+
+function listNames(names: string[], max = 5): string {
+  const shown = names.slice(0, max).join(", ");
+  return names.length > max ? `${shown} e mais ${names.length - max}` : shown;
+}
+
 /**
- * Checagem de uma empresa: como ela está de verdade no sistema.
- * Sob demanda (o botão dispara), então sempre busca dado fresco.
+ * Checagem de uma empresa: varredura de diagnóstico, não só relatório.
+ * Procura o que pode estar quebrando o uso (empresa desativada, sem dono,
+ * preço zerado, fiado invisível, venda que não fecha...) e diz a causa e
+ * o que fazer. Sob demanda: o botão dispara e sempre busca dado fresco.
  */
-export const companyCheckQueryOptions = (companyId: string) =>
+export const companyDiagnosisQueryOptions = (company: { id: string; status: string; ownersCount: number }) =>
   queryOptions({
-    queryKey: ["company-check", companyId],
+    queryKey: ["company-diagnosis", company.id],
     staleTime: 0,
-    queryFn: async (): Promise<CompanyCheck> => {
+    queryFn: async (): Promise<CompanyDiagnosis> => {
+      const startedAt = performance.now();
       const [prodRes, custRes, txRes, salesRes] = await Promise.all([
-        supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
-        supabase.from("customers").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase
+          .from("products")
+          .select("id, name, sale_price_cents, cost_price_cents, active")
+          .eq("company_id", company.id),
+        supabase.from("customers").select("id, name, phone").eq("company_id", company.id),
         supabase
           .from("transactions")
           .select("customer_id, balance_effect_cents, occurred_at, status")
-          .eq("company_id", companyId),
-        supabase.from("sales").select("total_cents, occurred_at, status").eq("company_id", companyId),
+          .eq("company_id", company.id),
+        supabase
+          .from("sales")
+          .select("id, total_cents, occurred_at, status, mode")
+          .eq("company_id", company.id)
+          .order("occurred_at", { ascending: false }),
       ]);
       if (prodRes.error) throw prodRes.error;
       if (custRes.error) throw custRes.error;
       if (txRes.error) throw txRes.error;
       if (salesRes.error) throw salesRes.error;
 
+      const products = prodRes.data ?? [];
+      const customers = custRes.data ?? [];
+      const transactions = txRes.data ?? [];
+      const sales = salesRes.data ?? [];
+      const activeSales = sales.filter((s) => s.status === "active");
+
+      // Integridade das vendas recentes: pagamento fecha com o total?
+      // (A venda é gravada em etapas; se uma etapa falhar no meio, a venda
+      // fica sem pagamento ou com valor que não fecha.)
+      const recentSales = activeSales.slice(0, 100);
+      const recentIds = recentSales.map((s) => s.id);
+      const [itemsRes, paymentsRes, orphanRes] = await Promise.all([
+        recentIds.length > 0
+          ? supabase.from("sale_items").select("sale_id").in("sale_id", recentIds)
+          : Promise.resolve({ data: [], error: null }),
+        recentIds.length > 0
+          ? supabase.from("sale_payments").select("sale_id, amount_cents").in("sale_id", recentIds)
+          : Promise.resolve({ data: [], error: null }),
+        customers.length > 0
+          ? supabase
+              .from("transactions")
+              .select("id")
+              .in(
+                "customer_id",
+                customers.map((c) => c.id),
+              )
+              .or(`company_id.is.null,company_id.neq.${company.id}`)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (itemsRes.error) throw itemsRes.error;
+      if (paymentsRes.error) throw paymentsRes.error;
+      if (orphanRes.error) throw orphanRes.error;
+      const dbResponseMs = Math.round(performance.now() - startedAt);
+
+      // Resumo (o que o dono vê)
       const balanceByCustomer = new Map<string, number>();
       let lastMovementAt: string | null = null;
-      for (const tx of txRes.data ?? []) {
+      for (const tx of transactions) {
         if (tx.status === "active") {
-          balanceByCustomer.set(tx.customer_id, (balanceByCustomer.get(tx.customer_id) ?? 0) + tx.balance_effect_cents);
+          balanceByCustomer.set(
+            tx.customer_id,
+            (balanceByCustomer.get(tx.customer_id) ?? 0) + tx.balance_effect_cents,
+          );
         }
         if (!lastMovementAt || tx.occurred_at > lastMovementAt) lastMovementAt = tx.occurred_at;
       }
       let openDebtCents = 0;
       let debtorsCount = 0;
+      let creditCents = 0;
+      let creditCount = 0;
       for (const balance of balanceByCustomer.values()) {
         if (balance > 0) {
           openDebtCents += balance;
           debtorsCount += 1;
+        } else if (balance < 0) {
+          creditCents += -balance;
+          creditCount += 1;
         }
       }
 
       const now = new Date();
-      let salesCount = 0;
       let salesTotalCents = 0;
       let salesTodayCents = 0;
       let salesMonthCents = 0;
-      for (const sale of salesRes.data ?? []) {
-        if (sale.status !== "active") continue;
-        salesCount += 1;
+      for (const sale of activeSales) {
         salesTotalCents += sale.total_cents;
         const when = new Date(sale.occurred_at);
         if (when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth()) {
@@ -293,16 +361,183 @@ export const companyCheckQueryOptions = (companyId: string) =>
         if (!lastMovementAt || sale.occurred_at > lastMovementAt) lastMovementAt = sale.occurred_at;
       }
 
+      // Diagnóstico: o que pode estar quebrando, a causa e o que fazer
+      const findings: DiagnosisFinding[] = [];
+      const activeProducts = products.filter((p) => p.active);
+
+      if (company.status !== "active") {
+        findings.push({
+          severity: "problem",
+          title: "Empresa desativada",
+          detail: "O dono entra e não vê o comércio dele, porque empresa inativa não abre no sistema.",
+          action: "Ativa a empresa no botão aqui embaixo.",
+        });
+      }
+      if (company.ownersCount === 0) {
+        findings.push({
+          severity: "problem",
+          title: "Nenhum dono vinculado",
+          detail: "Ninguém consegue entrar como essa empresa. Só tu, pelo botão Abrir como empresa.",
+          action: "Cria o login do dono na lista de empresas.",
+        });
+      }
+
+      const orphanCount = (orphanRes.data ?? []).length;
+      if (orphanCount > 0) {
+        findings.push({
+          severity: "problem",
+          title: "Fiado invisível pro dono",
+          detail: `${orphanCount} ${orphanCount === 1 ? "movimentação de fiado está" : "movimentações de fiado estão"} sem o vínculo com a empresa, então não ${orphanCount === 1 ? "aparece" : "aparecem"} na tela do dono e o saldo dele fica errado.`,
+          action: "Isso precisa de correção no banco de dados.",
+        });
+      }
+
+      const paidBySale = new Map<string, number>();
+      for (const p of paymentsRes.data ?? []) {
+        paidBySale.set(p.sale_id, (paidBySale.get(p.sale_id) ?? 0) + p.amount_cents);
+      }
+      const brokenSales = recentSales.filter((s) => (paidBySale.get(s.id) ?? 0) !== s.total_cents);
+      if (brokenSales.length > 0) {
+        findings.push({
+          severity: "problem",
+          title: "Venda que não fecha",
+          detail: `${brokenSales.length} ${brokenSales.length === 1 ? "venda recente está" : "vendas recentes estão"} com o pagamento diferente do total da venda. Isso acontece quando a venda é interrompida no meio da gravação e bagunça o caixa e o financeiro.`,
+          action: "Abre como empresa e confere essas vendas na aba Vendas.",
+        });
+      }
+
+      const zeroPrice = activeProducts.filter((p) => p.sale_price_cents <= 0);
+      if (zeroPrice.length > 0) {
+        findings.push({
+          severity: "problem",
+          title: "Produto com preço zerado",
+          detail: `${listNames(zeroPrice.map((p) => p.name))} ${zeroPrice.length === 1 ? "está" : "estão"} sem preço de venda. No caixa, ${zeroPrice.length === 1 ? "esse produto sai" : "esses produtos saem"} de graça e a conta fecha errada.`,
+          action: "Abre como empresa e corrige o preço na aba Produtos.",
+        });
+      }
+
+      const itemsBySale = new Set((itemsRes.data ?? []).map((i) => i.sale_id));
+      const detailedWithoutItems = recentSales.filter((s) => s.mode === "detailed" && !itemsBySale.has(s.id));
+      if (detailedWithoutItems.length > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Venda detalhada sem itens",
+          detail: `${detailedWithoutItems.length} ${detailedWithoutItems.length === 1 ? "venda detalhada recente não tem" : "vendas detalhadas recentes não têm"} nenhum item gravado. O total existe, mas não dá pra saber o que foi vendido.`,
+        });
+      }
+
+      const futureLimit = Date.now() + 86_400_000;
+      const futureCount =
+        transactions.filter((tx) => new Date(tx.occurred_at).getTime() > futureLimit).length +
+        sales.filter((s) => new Date(s.occurred_at).getTime() > futureLimit).length;
+      if (futureCount > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Movimentação com data futura",
+          detail: `${futureCount} ${futureCount === 1 ? "registro está" : "registros estão"} com data no futuro, o que bagunça os relatórios por dia e mês.`,
+        });
+      }
+
+      if (creditCount > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Cliente com saldo a favor",
+          detail: `${creditCount} ${creditCount === 1 ? "cliente pagou" : "clientes pagaram"} mais do que devia${creditCount === 1 ? "" : "m"} no fiado, somando ${(creditCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de crédito. Pode ser pagamento lançado errado ou adiantamento combinado.`,
+        });
+      }
+
+      const noCost = activeProducts.filter((p) => !p.cost_price_cents || p.cost_price_cents <= 0);
+      if (noCost.length > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Produto sem custo cadastrado",
+          detail: `${noCost.length} ${noCost.length === 1 ? "produto está" : "produtos estão"} sem preço de custo, então o lucro dessas vendas não calcula direito.`,
+          action: "Abre como empresa e completa o custo na aba Produtos.",
+        });
+      }
+
+      const nameCount = new Map<string, number>();
+      for (const p of activeProducts) {
+        const key = p.name.trim().toLowerCase();
+        nameCount.set(key, (nameCount.get(key) ?? 0) + 1);
+      }
+      const duplicated = [...nameCount.entries()].filter(([, n]) => n > 1).map(([name]) => name);
+      if (duplicated.length > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Produto cadastrado em dobro",
+          detail: `${listNames(duplicated)} ${duplicated.length === 1 ? "aparece" : "aparecem"} mais de uma vez no cadastro. No caixa, o dono pode pegar o errado e o preço pode não bater.`,
+        });
+      }
+
+      const phoneCount = new Map<string, number>();
+      for (const c of customers) {
+        const phone = (c.phone ?? "").replace(/\D/g, "");
+        if (phone) phoneCount.set(phone, (phoneCount.get(phone) ?? 0) + 1);
+      }
+      const duplicatedPhones = [...phoneCount.values()].filter((n) => n > 1).length;
+      if (duplicatedPhones > 0) {
+        findings.push({
+          severity: "warning",
+          title: "Cliente cadastrado em dobro",
+          detail: `${duplicatedPhones} ${duplicatedPhones === 1 ? "telefone aparece" : "telefones aparecem"} em mais de um cliente. A dívida pode estar dividida entre os cadastros e o dono se confunde na hora de cobrar.`,
+        });
+      }
+
+      if (activeProducts.length === 0) {
+        findings.push({
+          severity: "warning",
+          title: "Nenhum produto cadastrado",
+          detail: "Sem produto, o caixa detalhado não tem o que buscar e o dono só consegue vender no modo avulso.",
+        });
+      }
+      if (customers.length === 0) {
+        findings.push({
+          severity: "info",
+          title: "Nenhum cliente cadastrado",
+          detail: "O fiado ainda não foi usado nessa empresa.",
+        });
+      }
+
+      const daysSinceMovement = lastMovementAt
+        ? Math.floor((Date.now() - new Date(lastMovementAt).getTime()) / 86_400_000)
+        : null;
+      if (company.status === "active" && daysSinceMovement === null) {
+        findings.push({
+          severity: "warning",
+          title: "Empresa ativa, mas sem uso",
+          detail: "Nenhuma venda nem movimentação de fiado até agora. Pode ser que o dono ainda não tenha começado ou tenha travado em alguma tela.",
+          action: "Vale chamar o dono e perguntar se ele conseguiu usar.",
+        });
+      } else if (daysSinceMovement !== null && daysSinceMovement > 7) {
+        findings.push({
+          severity: "warning",
+          title: `Sem movimentação há ${daysSinceMovement} dias`,
+          detail: "A empresa parou de registrar vendas e fiado. Pode ser férias, problema no celular ou o dono desistindo do sistema.",
+          action: "Vale chamar o dono pra saber o que houve.",
+        });
+      }
+
+      findings.push({
+        severity: "info",
+        title: "Banco de dados respondeu",
+        detail: `A varredura leu produtos, clientes, fiado e vendas em ${dbResponseMs} ms. Se o problema do dono é travamento, não é o banco fora do ar agora.`,
+      });
+
       return {
-        productsCount: prodRes.count ?? 0,
-        customersCount: custRes.count ?? 0,
-        openDebtCents,
-        debtorsCount,
-        salesCount,
-        salesTotalCents,
-        salesTodayCents,
-        salesMonthCents,
-        lastMovementAt,
+        summary: {
+          productsCount: products.length,
+          customersCount: customers.length,
+          openDebtCents,
+          debtorsCount,
+          salesCount: activeSales.length,
+          salesTotalCents,
+          salesTodayCents,
+          salesMonthCents,
+          lastMovementAt,
+        },
+        findings,
+        dbResponseMs,
       };
     },
   });
