@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, FlaskConical, LogIn, Trash2 } from "lucide-react";
+import { Building2, FlaskConical, LogIn, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,8 +20,8 @@ import { useActiveCompany } from "@/hooks/use-active-company";
 
 /**
  * Administração de comércios (só o master vê).
- * Vive no Painel Master. Não vai para Configurações: lá ficam só perfil,
- * senha e equipe, para as duas abas não repetirem a mesma coisa.
+ * Vive na aba Empresas. Não vai para Configurações: lá ficam só as coisas
+ * da conta do master, para as abas não repetirem a mesma coisa.
  */
 export function CompanyAdmin() {
   const { access } = useActiveCompany();
@@ -183,12 +183,20 @@ export function CompanyAdmin() {
               </Button>
             </div>
 
-            {c.status === "active" && (
-              <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => openAsCompany(c.id)}>
-                <LogIn className="h-4 w-4" />
-                Abrir como empresa
+            <div className="flex gap-2">
+              {c.status === "active" && (
+                <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => openAsCompany(c.id)}>
+                  <LogIn className="h-4 w-4" />
+                  Abrir como empresa
+                </Button>
+              )}
+              <Button size="sm" variant="outline" className="flex-1 gap-1.5" asChild>
+                <Link to="/empresas/$companyId" params={{ companyId: c.id }}>
+                  <Settings2 className="h-4 w-4" />
+                  Gerenciar
+                </Link>
               </Button>
-            )}
+            </div>
 
             {c.owners.map((o) => (
               <div key={o.id} className="flex items-center justify-between gap-2 text-sm">

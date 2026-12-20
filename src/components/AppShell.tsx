@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Users, Wallet, Settings, ShoppingCart, Package, Receipt, Landmark, ShieldCheck, ArrowLeft } from "lucide-react";
+import { Home, Users, Wallet, Settings, ShoppingCart, Package, Receipt, Landmark, ShieldCheck, Building2, ArrowLeft } from "lucide-react";
 import { isViewingAsCompany, setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserAccess } from "@/lib/fiado-queries";
@@ -17,9 +17,10 @@ const COMPANY_NAV = [
   { to: "/configuracoes", label: "Config.", icon: Settings },
 ] as const;
 
-/** Interface do master: só o painel dele e as configurações. Sem caixa, sem fiado. */
+/** Interface do master: painel, empresas e configurações. Sem caixa, sem fiado. */
 const MASTER_NAV = [
   { to: "/master", label: "Painel", icon: ShieldCheck },
+  { to: "/empresas", label: "Empresas", icon: Building2 },
   { to: "/configuracoes", label: "Config.", icon: Settings },
 ] as const;
 

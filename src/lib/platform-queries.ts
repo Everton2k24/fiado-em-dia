@@ -208,6 +208,105 @@ export async function toggleCompanyStatus(id: string, currentStatus: string) {
   if (error) throw error;
 }
 
+export async function updateCompanyDetails(
+  id: string,
+  input: { name: string; segment: string; phone: string; address: string },
+) {
+  const { error } = await supabase
+    .from("companies")
+    .update({
+      name: input.name.trim(),
+      segment: input.segment.trim(),
+      phone: input.phone.trim() || null,
+      address: input.address.trim() || null,
+    })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export interface CompanyCheck {
+  productsCount: number;
+  customersCount: number;
+  openDebtCents: number;
+  debtorsCount: number;
+  salesCount: number;
+  salesTotalCents: number;
+  salesTodayCents: number;
+  salesMonthCents: number;
+  lastMovementAt: string | null;
+}
+
+/**
+ * Checagem de uma empresa: como ela está de verdade no sistema.
+ * Sob demanda (o botão dispara), então sempre busca dado fresco.
+ */
+export const companyCheckQueryOptions = (companyId: string) =>
+  queryOptions({
+    queryKey: ["company-check", companyId],
+    staleTime: 0,
+    queryFn: async (): Promise<CompanyCheck> => {
+      const [prodRes, custRes, txRes, salesRes] = await Promise.all([
+        supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("customers").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase
+          .from("transactions")
+          .select("customer_id, balance_effect_cents, occurred_at, status")
+          .eq("company_id", companyId),
+        supabase.from("sales").select("total_cents, occurred_at, status").eq("company_id", companyId),
+      ]);
+      if (prodRes.error) throw prodRes.error;
+      if (custRes.error) throw custRes.error;
+      if (txRes.error) throw txRes.error;
+      if (salesRes.error) throw salesRes.error;
+
+      const balanceByCustomer = new Map<string, number>();
+      let lastMovementAt: string | null = null;
+      for (const tx of txRes.data ?? []) {
+        if (tx.status === "active") {
+          balanceByCustomer.set(tx.customer_id, (balanceByCustomer.get(tx.customer_id) ?? 0) + tx.balance_effect_cents);
+        }
+        if (!lastMovementAt || tx.occurred_at > lastMovementAt) lastMovementAt = tx.occurred_at;
+      }
+      let openDebtCents = 0;
+      let debtorsCount = 0;
+      for (const balance of balanceByCustomer.values()) {
+        if (balance > 0) {
+          openDebtCents += balance;
+          debtorsCount += 1;
+        }
+      }
+
+      const now = new Date();
+      let salesCount = 0;
+      let salesTotalCents = 0;
+      let salesTodayCents = 0;
+      let salesMonthCents = 0;
+      for (const sale of salesRes.data ?? []) {
+        if (sale.status !== "active") continue;
+        salesCount += 1;
+        salesTotalCents += sale.total_cents;
+        const when = new Date(sale.occurred_at);
+        if (when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth()) {
+          salesMonthCents += sale.total_cents;
+          if (when.getDate() === now.getDate()) salesTodayCents += sale.total_cents;
+        }
+        if (!lastMovementAt || sale.occurred_at > lastMovementAt) lastMovementAt = sale.occurred_at;
+      }
+
+      return {
+        productsCount: prodRes.count ?? 0,
+        customersCount: custRes.count ?? 0,
+        openDebtCents,
+        debtorsCount,
+        salesCount,
+        salesTotalCents,
+        salesTodayCents,
+        salesMonthCents,
+        lastMovementAt,
+      };
+    },
+  });
+
 export async function deleteCompany(id: string) {
   // customers e transactions têm FK RESTRICT para companies: apagam-se primeiro.
   // O resto (produtos, vendas, itens, pagamentos, financeiro, membros) tem CASCADE,
