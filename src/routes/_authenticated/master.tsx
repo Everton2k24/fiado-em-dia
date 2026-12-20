@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { pageHead } from "@/components/PageHead";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { setViewingAsCompany } from "@/lib/fiado-queries";
-import { masterCompaniesQueryOptions } from "@/lib/platform-queries";
+import { formatCurrency } from "@/lib/format";
+import { masterCompaniesQueryOptions, platformTodaySalesQueryOptions } from "@/lib/platform-queries";
 
 export const Route = createFileRoute("/_authenticated/master")({
   head: pageHead("Painel Master", "Visão geral das empresas da plataforma."),
@@ -22,18 +23,21 @@ function MasterPage() {
     ...masterCompaniesQueryOptions(),
     enabled: Boolean(access?.isMaster),
   });
+  const { data: todaySales } = useQuery({
+    ...platformTodaySalesQueryOptions(),
+    enabled: Boolean(access?.isMaster),
+  });
 
   if (!access?.isMaster) {
     return <p className="text-sm text-muted-foreground">Acesso restrito ao administrador master.</p>;
   }
 
   const activeCount = companies.filter((c) => c.status === "active").length;
-  const withOwnerCount = companies.filter((c) => c.owners.length > 0).length;
   const stats = [
-    { label: "Empresas", value: companies.length },
-    { label: "Ativas", value: activeCount },
-    { label: "Inativas", value: companies.length - activeCount },
-    { label: "Com dono", value: withOwnerCount },
+    { label: "Empresas", value: isPending ? "–" : String(companies.length) },
+    { label: "Ativas", value: isPending ? "–" : String(activeCount) },
+    { label: "Inativas", value: isPending ? "–" : String(companies.length - activeCount) },
+    { label: "Vendas hoje", value: todaySales ? formatCurrency(todaySales.totalCents) : "–" },
   ];
 
   return (
@@ -46,7 +50,7 @@ function MasterPage() {
       <div className="grid grid-cols-2 gap-2.5">
         {stats.map((stat) => (
           <div key={stat.label} className="rounded-xl border border-border bg-card p-4">
-            <p className="text-2xl font-bold">{isPending ? "–" : stat.value}</p>
+            <p className="truncate text-2xl font-bold">{stat.value}</p>
             <p className="text-xs text-muted-foreground">{stat.label}</p>
           </div>
         ))}

@@ -72,6 +72,24 @@ export interface FinancialEntryRow {
   created_at: string;
 }
 
+/** Vendas de hoje somando todas as empresas: a plataforma está viva? */
+export const platformTodaySalesQueryOptions = () =>
+  queryOptions({
+    queryKey: ["platform-today-sales"],
+    queryFn: async (): Promise<{ totalCents: number; count: number }> => {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const { data, error } = await supabase
+        .from("sales")
+        .select("total_cents")
+        .eq("status", "active")
+        .gte("occurred_at", start.toISOString());
+      if (error) throw error;
+      const rows = data ?? [];
+      return { totalCents: rows.reduce((sum, r) => sum + r.total_cents, 0), count: rows.length };
+    },
+  });
+
 export const masterCompaniesQueryOptions = () =>
   queryOptions({
     queryKey: ["master-companies"],
