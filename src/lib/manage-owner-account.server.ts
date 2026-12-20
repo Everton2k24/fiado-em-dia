@@ -25,5 +25,10 @@ export async function manageOwnerAccountForCaller(
     : { email: data.newEmail, email_confirm: true };
   const { error } = await admin.auth.admin.updateUserById(data.userId, attributes);
   if (error) throw new Error("Não foi possível atualizar a conta. Verifique o usuário e tente novamente.");
+  if (data.action === "change-email") {
+    // Mantém o e-mail exibido nas telas igual ao e-mail de acesso.
+    // Se isso falhar, a troca já valeu — não transforma sucesso em erro.
+    await admin.from("profiles").update({ email: data.newEmail }).eq("id", data.userId);
+  }
   return { success: true as const, action: data.action, userId: data.userId };
 }

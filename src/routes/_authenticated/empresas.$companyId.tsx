@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardCheck, LogIn } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, ClipboardCheck, KeyRound, LogIn, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { pageHead } from "@/components/PageHead";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { formatCurrency, formatDateBR, formatDateTimeBR } from "@/lib/format";
+import { manageOwnerAccount } from "@/lib/manage-owner-account.functions";
 import {
   companyCheckQueryOptions,
   masterCompaniesQueryOptions,
@@ -179,7 +181,7 @@ function CompanyDetail({ company }: { company: CompanyRow }) {
         </Button>
       </section>
 
-      <section className="space-y-2 rounded-xl border border-border bg-card p-4">
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold">Dono</h2>
         {company.owners.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -187,9 +189,7 @@ function CompanyDetail({ company }: { company: CompanyRow }) {
           </p>
         ) : (
           company.owners.map((o) => (
-            <p key={o.id} className="text-sm">
-              {o.display_name} <span className="text-muted-foreground">{o.email}</span>
-            </p>
+            <OwnerAccountActions key={o.id} owner={o} onChanged={refresh} />
           ))
         )}
       </section>
@@ -264,6 +264,161 @@ function CheckReport({ company, check }: { company: CompanyRow; check: CompanyCh
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+/**
+ * Conta do dono: redefinir a senha e trocar o e-mail dele.
+ * É o poder do master pra resolver quando o dono esquece a senha ou
+ * troca de e-mail — ele pede, o master resolve aqui e passa o acesso novo.
+ */
+function OwnerAccountActions({
+  owner,
+  onChanged,
+}: {
+  owner: CompanyRow["owners"][number];
+  onChanged: () => void;
+}) {
+  const manageAccount = useServerFn(manageOwnerAccount);
+  const [openForm, setOpenForm] = useState<"password" | "email" | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("A senha nova precisa ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("As senhas não conferem.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await manageAccount({ data: { action: "reset-password", userId: owner.user_id, newPassword } });
+      toast.success("Senha do dono redefinida. Passa a senha nova pra ele.");
+      setNewPassword("");
+      setConfirmPassword("");
+      setOpenForm(null);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleChangeEmail(e: React.FormEvent) {
+    e.preventDefault();
+    const email = newEmail.trim().toLowerCase();
+    if (!email.includes("@")) {
+      toast.error("Informe um e-mail válido.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await manageAccount({ data: { action: "change-email", userId: owner.user_id, newEmail: email } });
+      toast.success("E-mail do dono trocado. Ele entra com o e-mail novo e a mesma senha.");
+      setNewEmail("");
+      setOpenForm(null);
+      onChanged();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <p className="text-sm">
+        {owner.display_name} <span className="text-muted-foreground">{owner.email}</span>
+      </p>
+
+      {openForm === null && (
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => setOpenForm("password")}>
+            <KeyRound className="h-4 w-4" />
+            Redefinir senha
+          </Button>
+          <Button size="sm" variant="outline" className="flex-1 gap-1.5" onClick={() => setOpenForm("email")}>
+            <Mail className="h-4 w-4" />
+            Trocar e-mail
+          </Button>
+        </div>
+      )}
+
+      {openForm === "password" && (
+        <form onSubmit={handleResetPassword} className="flex flex-col gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor={`owner-new-password-${owner.id}`} className="text-xs">
+              Nova senha do dono (mín. 6 caracteres)
+            </Label>
+            <Input
+              id={`owner-new-password-${owner.id}`}
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`owner-confirm-password-${owner.id}`} className="text-xs">
+              Confirmar nova senha
+            </Label>
+            <Input
+              id={`owner-confirm-password-${owner.id}`}
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Redefinindo..." : "Salvar nova senha"}
+          </Button>
+          <button
+            type="button"
+            className="self-center text-xs font-medium text-muted-foreground"
+            onClick={() => setOpenForm(null)}
+          >
+            Cancelar
+          </button>
+        </form>
+      )}
+
+      {openForm === "email" && (
+        <form onSubmit={handleChangeEmail} className="flex flex-col gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor={`owner-new-email-${owner.id}`} className="text-xs">
+              Novo e-mail do dono
+            </Label>
+            <Input
+              id={`owner-new-email-${owner.id}`}
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              required
+            />
+          </div>
+          <Button type="submit" disabled={saving}>
+            {saving ? "Trocando..." : "Trocar e-mail"}
+          </Button>
+          <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+            A troca vale na hora, sem link de confirmação. O dono entra com o e-mail novo e a mesma senha.
+          </p>
+          <button
+            type="button"
+            className="self-center text-xs font-medium text-muted-foreground"
+            onClick={() => setOpenForm(null)}
+          >
+            Cancelar
+          </button>
+        </form>
+      )}
     </div>
   );
 }
