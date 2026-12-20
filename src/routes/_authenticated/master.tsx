@@ -78,7 +78,7 @@ function MasterPage() {
                 <p className="truncate font-semibold">{c.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {c.segment} · {c.status === "active" ? "Ativa" : "Inativa"} ·{" "}
-                  {c.owners.length > 0 ? (c.owners[0].email ?? c.owners[0].display_name) : "sem dono"}
+                  {c.owners[0]?.email ?? c.owners[0]?.display_name ?? "sem dono"}
                 </p>
               </div>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />

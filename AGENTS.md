@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Account administration uses authenticated TanStack server functions; verify the caller's master role with their RLS-scoped client before loading the admin client, so administrative credentials never reach the browser.
