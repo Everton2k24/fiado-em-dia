@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { salesQueryOptions, updateSale, type SaleRow } from "@/lib/platform-queries";
+import { requireCompanyView } from "@/lib/fiado-queries";
 import { isInPeriod, type PeriodFilter } from "@/lib/period-utils";
 import { formatCurrency, formatDateTimeBR } from "@/lib/format";
 import { useActiveCompany } from "@/hooks/use-active-company";
@@ -15,6 +16,7 @@ import { pageHead } from "@/components/PageHead";
 
 export const Route = createFileRoute("/_authenticated/vendas")({
   head: pageHead("Vendas", "Histórico de vendas, formas de pagamento e gráficos por período."),
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: VendasPage,
 });
 

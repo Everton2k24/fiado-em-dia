@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fiadoDataQueryOptions, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView, userAccessQueryOptions } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, normalizePhoneDigits, normalizeText } from "@/lib/format";
 import { CustomerFormDialog } from "@/components/CustomerFormDialog";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/clientes")({
     const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
     await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
   },
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: ClientesPage,
 });
 

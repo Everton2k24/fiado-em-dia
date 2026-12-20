@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Users, Wallet, Settings, ShoppingCart, Package, Receipt, Landmark, ShieldCheck } from "lucide-react";
-import { setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
+import { Home, Users, Wallet, Settings, ShoppingCart, Package, Receipt, Landmark, ShieldCheck, ArrowLeft } from "lucide-react";
+import { isViewingAsCompany, setStoredCompanyId, setViewingAsCompany } from "@/lib/fiado-queries";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UserAccess } from "@/lib/fiado-queries";
 
-const NAV_ITEMS = [
+/** Interface da empresa: o que o dono e a equipe veem no dia a dia. */
+const COMPANY_NAV = [
   { to: "/inicio", label: "Início", icon: Home },
   { to: "/caixa", label: "Caixa", icon: ShoppingCart },
   { to: "/vendas", label: "Vendas", icon: Receipt },
@@ -15,7 +16,14 @@ const NAV_ITEMS = [
   { to: "/financeiro", label: "Financeiro", icon: Landmark },
   { to: "/configuracoes", label: "Config.", icon: Settings },
 ] as const;
-const MOBILE_NAV = ["/inicio", "/caixa", "/vendas", "/fiado", "/master", "/configuracoes"];
+
+/** Interface do master: só o painel dele e as configurações. Sem caixa, sem fiado. */
+const MASTER_NAV = [
+  { to: "/master", label: "Painel", icon: ShieldCheck },
+  { to: "/configuracoes", label: "Config.", icon: Settings },
+] as const;
+
+const MOBILE_COMPANY_NAV = ["/inicio", "/caixa", "/vendas", "/fiado", "/master", "/configuracoes"];
 
 interface AppShellProps {
   access: UserAccess;
@@ -25,8 +33,14 @@ interface AppShellProps {
 export function AppShell({ access, children }: AppShellProps) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const queryClient = useQueryClient();
-  const nav = access.isMaster ? [...NAV_ITEMS, { to: "/master", label: "Master", icon: ShieldCheck } as const] : NAV_ITEMS;
-  const mobileNav = nav.filter((n) => MOBILE_NAV.includes(n.to));
+  // Dois modos de verdade: o master fica no painel dele; a interface da
+  // empresa só aparece quando ele entra como empresa (ou para quem é da empresa).
+  const asCompany = !access.isMaster || isViewingAsCompany();
+  const masterMode = access.isMaster && !asCompany;
+  const nav = masterMode
+    ? MASTER_NAV
+    : [...COMPANY_NAV, ...(access.isMaster ? [{ to: "/master", label: "Master", icon: ShieldCheck } as const] : [])];
+  const mobileNav = masterMode ? MASTER_NAV : nav.filter((n) => MOBILE_COMPANY_NAV.includes(n.to));
 
   return (
     <div className="min-h-screen bg-background text-foreground pb-20 md:pb-8">
@@ -36,7 +50,9 @@ export function AppShell({ access, children }: AppShellProps) {
             <img src="/logo-meucaixa.webp" alt="MeuCaixa" className="h-8 w-8 rounded-lg" />
             <div className="min-w-0 leading-tight">
               <span className="block font-semibold tracking-tight text-foreground">MeuCaixa</span>
-              <span className="block max-w-[140px] truncate text-[11px] text-muted-foreground">{access.activeCompany?.name ?? "Nenhuma empresa"}</span>
+              <span className="block max-w-[140px] truncate text-[11px] text-muted-foreground">
+                {masterMode ? "Painel Master" : (access.activeCompany?.name ?? "Nenhuma empresa")}
+              </span>
             </div>
           </Link>
 
@@ -60,7 +76,7 @@ export function AppShell({ access, children }: AppShellProps) {
             })}
           </nav>
 
-          {access.companies.length > 1 && (
+          {asCompany && access.companies.length > 1 && (
             <select
               aria-label="Empresa ativa"
               className="max-w-[140px] rounded-md border border-border bg-card px-2 py-1 text-xs"
@@ -83,6 +99,20 @@ export function AppShell({ access, children }: AppShellProps) {
             <span className="max-w-[110px] truncate">{access.displayName}</span>
           </Link>
         </div>
+
+        {access.isMaster && asCompany && (
+          <div className="border-t border-border bg-secondary/60">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1.5 text-xs">
+              <span className="min-w-0 truncate text-muted-foreground">
+                Você está vendo como <strong className="text-foreground">{access.activeCompany?.name ?? "empresa"}</strong>
+              </span>
+              <Link to="/master" className="flex shrink-0 items-center gap-1 font-medium text-primary">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Voltar ao Painel Master
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-4 md:py-6">{children}</main>
@@ -92,7 +122,7 @@ export function AppShell({ access, children }: AppShellProps) {
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
         aria-label="Navegação inferior"
       >
-        <div className={`grid ${mobileNav.length > 5 ? "grid-cols-6" : "grid-cols-5"}`}>
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${mobileNav.length}, minmax(0, 1fr))` }}>
           {mobileNav.map(({ to, label, icon: Icon }) => {
             const active = pathname === to || pathname.startsWith(`${to}/`);
             return (

@@ -1,9 +1,9 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, RotateCcw, ShoppingBag, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fiadoDataQueryOptions, isViewingAsCompany, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView, userAccessQueryOptions } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, paymentMethodLabel } from "@/lib/format";
 import { PaymentDialog, PurchaseDialog } from "@/components/TransactionDialogs";
@@ -23,14 +23,7 @@ export const Route = createFileRoute("/_authenticated/inicio")({
     const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
     await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
   },
-  // O master só vê o /inicio quando está vendo como uma empresa (botão
-  // "Abrir como empresa"). Sem isso, abrir o app cai no Painel Master.
-  beforeLoad: async ({ context }) => {
-    const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
-    if (access?.isMaster && !isViewingAsCompany()) {
-      throw redirect({ to: "/master" });
-    }
-  },
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: InicioPage,
 });
 

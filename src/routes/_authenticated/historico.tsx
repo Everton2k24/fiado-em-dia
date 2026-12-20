@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fiadoDataQueryOptions, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, parseCurrencyInput, paymentMethodLabel } from "@/lib/format";
 import { ReversalDialog } from "@/components/TransactionDialogs";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/historico")({
     const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
     await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
   },
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: HistoricoPage,
 });
 

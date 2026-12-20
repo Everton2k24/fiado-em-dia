@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createSale, productsQueryOptions, type ProductRow } from "@/lib/platform-queries";
-import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView } from "@/lib/fiado-queries";
 import { computeCashChange, computeSplitPaymentBalance } from "@/lib/period-utils";
 import { formatCurrency, normalizeText, parseCurrencyInput } from "@/lib/format";
 import { useActiveCompany } from "@/hooks/use-active-company";
@@ -16,6 +16,7 @@ import { pageHead } from "@/components/PageHead";
 
 export const Route = createFileRoute("/_authenticated/caixa")({
   head: pageHead("Caixa", "Registro de vendas rápido ou detalhado com pagamento dividido."),
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: CaixaPage,
 });
 

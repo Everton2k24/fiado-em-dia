@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { productsQueryOptions, upsertProduct, type ProductRow } from "@/lib/platform-queries";
+import { requireCompanyView } from "@/lib/fiado-queries";
 import { formatCurrency, normalizeText, parseCurrencyInput } from "@/lib/format";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { NoCompany } from "@/components/NoCompany";
@@ -15,6 +16,7 @@ import { pageHead } from "@/components/PageHead";
 
 export const Route = createFileRoute("/_authenticated/produtos")({
   head: pageHead("Produtos", "Cadastro de produtos, preços e códigos de barras."),
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: ProdutosPage,
 });
 

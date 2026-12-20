@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fiadoDataQueryOptions, userAccessQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView, userAccessQueryOptions } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateBR, normalizePhoneDigits, normalizeText } from "@/lib/format";
 import { PaymentDialog } from "@/components/TransactionDialogs";
@@ -24,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/fiado")({
     const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
     await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
   },
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: FiadoPage,
 });
 

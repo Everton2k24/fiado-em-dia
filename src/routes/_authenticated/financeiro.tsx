@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createFinancialEntry, deleteFinancialEntry, financialEntriesQueryOptions, salesQueryOptions } from "@/lib/platform-queries";
-import { fiadoDataQueryOptions } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView } from "@/lib/fiado-queries";
 import { computeFinancialClosure, isInPeriod, type PeriodFilter } from "@/lib/period-utils";
 import { formatCurrency, formatDateBR, parseCurrencyInput } from "@/lib/format";
 import { useActiveCompany } from "@/hooks/use-active-company";
@@ -16,6 +16,7 @@ import { pageHead } from "@/components/PageHead";
 
 export const Route = createFileRoute("/_authenticated/financeiro")({
   head: pageHead("Financeiro", "Entradas, despesas e fechamentos diário, quinzenal, mensal e anual."),
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: FinanceiroPage,
 });
 

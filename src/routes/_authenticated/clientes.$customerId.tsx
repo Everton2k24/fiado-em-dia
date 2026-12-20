@@ -4,7 +4,7 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, Edit2, Phone, RotateCcw, ShoppingBag, UserCheck, UserX, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { fiadoDataQueryOptions, updateCustomer, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
+import { fiadoDataQueryOptions, requireCompanyView, updateCustomer, userAccessQueryOptions, type TransactionRow } from "@/lib/fiado-queries";
 import { useActiveCompany } from "@/hooks/use-active-company";
 import { formatCurrency, formatDateTimeBR, paymentMethodLabel } from "@/lib/format";
 import { CustomerFormDialog } from "@/components/CustomerFormDialog";
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/_authenticated/clientes/$customerId")({
     const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
     await context.queryClient.ensureQueryData(fiadoDataQueryOptions(access?.activeCompanyId ?? null));
   },
+  beforeLoad: ({ context }) => requireCompanyView(context),
   component: CustomerDetailPage,
 });
 

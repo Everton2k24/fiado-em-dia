@@ -1,4 +1,5 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { computeCustomerTotals, type CustomerTotals, type PaymentMethod } from "@/lib/format";
 
@@ -117,6 +118,18 @@ export function setViewingAsCompany(value: boolean) {
     else sessionStorage.removeItem(VIEWING_AS_COMPANY_KEY);
   } catch {
     /* armazenamento indisponível: segue sem a marca */
+  }
+}
+
+/**
+ * Guarda das telas da empresa: o master só vê a interface da empresa quando
+ * entrou como empresa (botão "Abrir como empresa"). Sem isso, cai no Painel
+ * Master — as duas interfaces ficam separadas de verdade.
+ */
+export async function requireCompanyView(context: { queryClient: QueryClient }) {
+  const access = await context.queryClient.ensureQueryData(userAccessQueryOptions());
+  if (access?.isMaster && !isViewingAsCompany()) {
+    throw redirect({ to: "/master" });
   }
 }
 
