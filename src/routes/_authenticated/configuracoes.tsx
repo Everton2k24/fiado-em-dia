@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { userAccessQueryOptions } from "@/lib/fiado-queries";
 import { getCurrentTheme, setTheme, type Theme } from "@/lib/theme";
@@ -33,7 +34,6 @@ function ConfiguracoesPage() {
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [theme, setThemeState] = useState<Theme>("light");
-  const [showThemeInfo, setShowThemeInfo] = useState(false);
   useEffect(() => {
     setThemeState(getCurrentTheme());
   }, []);
@@ -189,22 +189,22 @@ function ConfiguracoesPage() {
             >
               {theme === "dark" ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
             </button>
-            <button
-              type="button"
-              aria-label="Pra que serve o botão de tema"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground"
-              onClick={() => setShowThemeInfo((v) => !v)}
-            >
-              <Info className="h-4.5 w-4.5" />
-            </button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Pra que serve o botão de tema"
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground"
+                >
+                  <Info className="h-4.5 w-4.5" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent side="bottom" align="end" className="w-52 p-3 text-xs leading-relaxed">
+                Troca o tema claro e escuro, pra ajustar a visão à noite.
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
-        {showThemeInfo && (
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            O botão da lua e do sol troca o tema claro e escuro do app, pra ajustar melhor a visão,
-            principalmente à noite. A escolha fica guardada neste aparelho.
-          </p>
-        )}
       </div>
 
       <section className="rounded-xl border border-border bg-card p-4">
