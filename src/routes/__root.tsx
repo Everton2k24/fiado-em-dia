@@ -117,6 +117,13 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">
       <head>
+        {/* Aplica o tema guardado antes da tela pintar, pra não piscar claro/escuro. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){try{var t=localStorage.getItem("meucaixa-theme");if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.add("dark");}}catch(e){}})();',
+          }}
+        />
         <HeadContent />
       </head>
       <body>
