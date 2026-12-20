@@ -90,6 +90,57 @@ export const platformTodaySalesQueryOptions = () =>
     },
   });
 
+export interface PlatformActivity {
+  /** Última movimentação (venda ou fiado) de cada empresa, em ISO. */
+  lastMovementByCompany: Record<string, string>;
+  /** Vendas mais recentes de todas as empresas, pra atividade recente. */
+  recentSales: { companyId: string; totalCents: number; occurredAt: string }[];
+}
+
+/**
+ * Movimentação da plataforma inteira: alimenta o alerta de empresas que
+ * precisam de atenção e a atividade recente do Painel.
+ */
+export const platformActivityQueryOptions = () =>
+  queryOptions({
+    queryKey: ["platform-activity"],
+    queryFn: async (): Promise<PlatformActivity> => {
+      const [salesRes, txRes] = await Promise.all([
+        supabase
+          .from("sales")
+          .select("company_id, total_cents, occurred_at, status")
+          .order("occurred_at", { ascending: false })
+          .limit(1000),
+        supabase
+          .from("transactions")
+          .select("company_id, occurred_at")
+          .not("company_id", "is", null)
+          .order("occurred_at", { ascending: false })
+          .limit(1000),
+      ]);
+      if (salesRes.error) throw salesRes.error;
+      if (txRes.error) throw txRes.error;
+
+      const lastMovementByCompany: Record<string, string> = {};
+      const recentSales: PlatformActivity["recentSales"] = [];
+      for (const sale of salesRes.data ?? []) {
+        if (!lastMovementByCompany[sale.company_id] || sale.occurred_at > lastMovementByCompany[sale.company_id]) {
+          lastMovementByCompany[sale.company_id] = sale.occurred_at;
+        }
+        if (sale.status === "active" && recentSales.length < 20) {
+          recentSales.push({ companyId: sale.company_id, totalCents: sale.total_cents, occurredAt: sale.occurred_at });
+        }
+      }
+      for (const tx of txRes.data ?? []) {
+        if (!tx.company_id) continue;
+        if (!lastMovementByCompany[tx.company_id] || tx.occurred_at > lastMovementByCompany[tx.company_id]) {
+          lastMovementByCompany[tx.company_id] = tx.occurred_at;
+        }
+      }
+      return { lastMovementByCompany, recentSales };
+    },
+  });
+
 export const masterCompaniesQueryOptions = () =>
   queryOptions({
     queryKey: ["master-companies"],

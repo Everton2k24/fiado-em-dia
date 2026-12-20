@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, FlaskConical, LogIn, Settings2, Trash2 } from "lucide-react";
+import { Building2, FlaskConical, LogIn, Search, Settings2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { normalizeText } from "@/lib/format";
 import {
   assignCompanyOwnerByEmail,
   createCompany,
@@ -29,6 +30,7 @@ export function CompanyAdmin() {
   const navigate = useNavigate();
   const { data: companies = [] } = useQuery({ ...masterCompaniesQueryOptions(), enabled: Boolean(access?.isMaster) });
   const [form, setForm] = useState({ name: "", segment: "", phone: "", address: "" });
+  const [search, setSearch] = useState("");
   const [emails, setEmails] = useState<Record<string, string>>({});
   const [ownerForms, setOwnerForms] = useState<Record<string, { name: string; email: string; password: string }>>({});
   const refresh = () => {
@@ -107,6 +109,12 @@ export function CompanyAdmin() {
 
   if (!access?.isMaster) return <p className="text-sm text-muted-foreground">Acesso restrito ao administrador master.</p>;
 
+  const visibleCompanies = companies.filter((c) => {
+    const term = normalizeText(search.trim());
+    if (!term) return true;
+    return normalizeText(c.name).includes(term) || normalizeText(c.segment).includes(term);
+  });
+
   return (
     <div className="space-y-4">
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">
@@ -165,7 +173,19 @@ export function CompanyAdmin() {
         </Button>
       </div>
 
-      {companies.map((c) => {
+      {companies.length > 0 && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Buscar empresa pelo nome"
+            className="pl-9"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
+
+      {visibleCompanies.map((c) => {
         const ownerForm = ownerForms[c.id] ?? { name: "", email: "", password: "" };
         const setOwnerForm = (patch: Partial<typeof ownerForm>) =>
           setOwnerForms({ ...ownerForms, [c.id]: { ...ownerForm, ...patch } });
@@ -275,6 +295,9 @@ export function CompanyAdmin() {
       })}
       {companies.length === 0 && (
         <p className="text-xs text-muted-foreground">Nenhuma empresa cadastrada ainda.</p>
+      )}
+      {companies.length > 0 && visibleCompanies.length === 0 && (
+        <p className="text-xs text-muted-foreground">Nenhuma empresa com esse nome.</p>
       )}
     </div>
   );
